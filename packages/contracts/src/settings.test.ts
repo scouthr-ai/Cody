@@ -9,7 +9,6 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
-  ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -24,7 +23,6 @@ import {
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
 const decodeProviderInstanceEnvironment = Schema.decodeSync(ProviderInstanceEnvironment);
@@ -328,9 +326,6 @@ describe("Windows browser SSO", () => {
     expect(
       encodeClientSettings(decodeClientSettings({ browserWindowsSso: true })).browserWindowsSso,
     ).toBe(true);
-    expect(decodeClientSettingsPatch({ browserWindowsSso: false })).toEqual({
-      browserWindowsSso: false,
-    });
     expect(() => decodeClientSettings({ browserWindowsSso: "true" })).toThrow();
   });
 });

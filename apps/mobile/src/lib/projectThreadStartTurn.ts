@@ -41,7 +41,6 @@ export interface ProjectThreadStartTurnSpec {
   readonly worktreeBaseRef?: string | null;
   /** Tracked repositories a new worktree takes, by path; absent leaves the choice to the server. */
   readonly worktreeRepositories?: ReadonlyArray<string>;
-  readonly worktreeBranchName: string;
 }
 
 export function buildProjectThreadStartTurnInput(spec: ProjectThreadStartTurnSpec) {
@@ -83,7 +82,6 @@ export function buildProjectThreadStartTurnInput(spec: ProjectThreadStartTurnSpe
               // The launch needs a base ref; the server ignores it for a plain project folder.
               baseBranch: spec.branch ?? "HEAD",
               ...(spec.worktreeBaseRef ? { baseRef: spec.worktreeBaseRef } : {}),
-              branch: spec.worktreeBranchName,
               ...(spec.startFromOrigin ? { startFromOrigin: true } : {}),
               ...(spec.worktreeRepositories === undefined
                 ? {}
