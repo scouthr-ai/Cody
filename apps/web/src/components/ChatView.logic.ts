@@ -1535,8 +1535,7 @@ export function planComposerTurn(input: {
   readonly activeThreadBranch: string | null;
   /** Cody: the worktree base as a full ref when it was picked from another remote. */
   readonly worktreeBaseRef: string | null;
-  /** False for a plain folder that tracks repositories: each starts from its own default branch. */
-  readonly projectIsGitRepo: boolean;
+  readonly projectIsGitRepo: boolean | undefined;
   /** For such a plain folder: the branch its repositories start from where they have it. */
   readonly plainProjectBaseBranch?: string | undefined;
   /** The server launches a No project worktree request at its root, so it needs no base. */
@@ -1573,17 +1572,18 @@ export function planComposerTurn(input: {
     // fall back to local execution when branch selection is missing.
     missingWorktreeBaseBranch:
       shouldCreateWorktree &&
-      input.projectIsGitRepo &&
+      input.projectIsGitRepo === true &&
       !worktreeBaseBranch &&
       !input.isScratchProject,
-    // The launch schema requires a base ref; `HEAD` leaves each repository on its default branch.
+    // Omit the base while repository detection is pending. `HEAD` uses each repository’s default branch.
     baseBranchForWorktree: !shouldCreateWorktree
       ? null
-      : input.projectIsGitRepo
-        ? worktreeBaseBranch
-        : input.plainProjectBaseBranch || "HEAD",
+      : input.projectIsGitRepo === false
+        ? input.plainProjectBaseBranch || "HEAD"
+        : (worktreeBaseBranch ??
+          (input.projectIsGitRepo === undefined && !input.isScratchProject ? undefined : null)),
     baseRefForWorktree:
-      shouldCreateWorktree && input.projectIsGitRepo ? input.worktreeBaseRef : null,
+      shouldCreateWorktree && input.projectIsGitRepo !== false ? input.worktreeBaseRef : null,
     compactBeforeSend,
     turnDispatchMode:
       compactBeforeSend || (input.sendQueuesBehindSetup && dispatchMode !== "steer")
@@ -1592,7 +1592,7 @@ export function planComposerTurn(input: {
     shouldQueueBehindActiveRun:
       compactBeforeSend ||
       input.sendQueuesBehindSetup ||
-      (input.phase === "running" && dispatchMode === "queue"),
+      ((input.phase === "running" || input.phase === "connecting") && dispatchMode === "queue"),
   };
 }
 

@@ -150,9 +150,9 @@ function copilotQuotaLabel(
   quotaId: (typeof COPILOT_QUOTA_IDS)[number],
   tokenBasedBilling: boolean,
 ): string {
-  if (quotaId === "chat") return "Copilot · Chat";
-  if (quotaId === "completions") return "Copilot · Completions";
-  return tokenBasedBilling ? "Copilot · AI credits" : "Copilot · Premium requests";
+  if (quotaId === "chat") return "Copilot chat";
+  if (quotaId === "completions") return "Copilot completions";
+  return tokenBasedBilling ? "Copilot AI credits" : "Copilot premium requests";
 }
 
 type GoProbeResult =
@@ -184,7 +184,7 @@ const readGoWindows = Effect.fn("readGoWindows")(function* (keys: ReadonlyArray<
     {
       id: "go_rolling",
       kind: "session",
-      label: "Go · Session",
+      label: "Go session",
       windowDurationMins: 5 * 60,
       usedPercent: clampPercent(body.usage.rolling.percent),
       resetsAt: DateTime.formatIso(body.usage.rolling.resetsAt),
@@ -192,7 +192,7 @@ const readGoWindows = Effect.fn("readGoWindows")(function* (keys: ReadonlyArray<
     {
       id: "go_weekly",
       kind: "weekly",
-      label: "Go · Weekly",
+      label: "Go weekly",
       windowDurationMins: 7 * 24 * 60,
       usedPercent: clampPercent(body.usage.weekly.percent),
       resetsAt: DateTime.formatIso(body.usage.weekly.resetsAt),
@@ -200,7 +200,7 @@ const readGoWindows = Effect.fn("readGoWindows")(function* (keys: ReadonlyArray<
     {
       id: "go_monthly",
       kind: "monthly",
-      label: "Go · Monthly",
+      label: "Go monthly",
       usedPercent: clampPercent(body.usage.monthly.percent),
       resetsAt: DateTime.formatIso(body.usage.monthly.resetsAt),
     },

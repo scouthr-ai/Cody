@@ -390,7 +390,7 @@ it.effect("reads Copilot quotas from the OpenCode login and drops unlimited ones
         {
           id: "copilot_premium_interactions",
           kind: "monthly",
-          label: "Copilot · AI credits",
+          label: "Copilot AI credits",
           usedPercent: 100 - 84.6,
           resetsAt: "2026-10-01T00:00:00.000Z",
         },
@@ -412,7 +412,7 @@ it.effect("skips Copilot snapshots it cannot use instead of failing the probe", 
     );
     NodeAssert.deepEqual(
       limits.windows.map(({ label, usedPercent }) => ({ label, usedPercent })),
-      [{ label: "Copilot · Premium requests", usedPercent: 60 }],
+      [{ label: "Copilot premium requests", usedPercent: 60 }],
     );
 
     const nothingUsable = yield* readCopilotLimits(() =>
