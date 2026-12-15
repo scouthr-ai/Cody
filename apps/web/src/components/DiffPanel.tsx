@@ -820,7 +820,12 @@ export default function DiffPanel({
     isGitSelection && (selectedGitSource?.truncated || selectedGitSource?.patchesDeferred);
   const renderablePatch =
     shownSections.length > 0
-      ? getRenderablePatchSections(shownSections, `diff-panel:${resolvedTheme}`)
+      ? getRenderablePatchSections(
+          shownSections,
+          `diff-panel:${resolvedTheme}`,
+          undefined,
+          messages,
+        )
       : getRenderablePatch(
           deferredGitPatch && selectedGitSource?.files?.length ? undefined : selectedPatch,
           `diff-panel:${resolvedTheme}`,

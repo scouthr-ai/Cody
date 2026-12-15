@@ -32,7 +32,7 @@ import * as Path from "effect/Path";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as BackgroundCompactionService from "../orchestration-v2/BackgroundCompactionService.ts";
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -42,7 +42,7 @@ import * as ProviderTurnControl from "../orchestration-v2/ProviderTurnControlSer
 import * as ProviderTurnStart from "../orchestration-v2/ProviderTurnStartService.ts";
 import * as RunExecutionService from "../orchestration-v2/RunExecutionService.ts";
 import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
-import { layerNoTaskFolders } from "../orchestration-v2/ProviderTurnStartService.testkit.ts";
+import { layerNoTaskFolders } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as TurnItemPositionStore from "../orchestration-v2/TurnItemPositionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -273,7 +273,7 @@ const providerSession = {
   status: "ready",
   cwd: "/tmp/side-chat-wiring",
   model: null,
-  capabilities: CodexProviderCapabilitiesV2,
+  capabilities: CodexProviderCapabilities,
   createdAt: now,
   updatedAt: now,
   lastError: null,
@@ -382,11 +382,11 @@ describe("upstream turn services carry side chat context", () => {
         driver,
         providerSessionId,
         providerSession,
-        steerTurn: (input: ProviderAdapter.ProviderAdapterV2SteerInput) =>
+        steerTurn: (input: ProviderAdapter.ProviderAdapterSteerInput) =>
           Effect.sync(() => {
             sentText = input.message.text;
           }),
-      } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } as unknown as ProviderAdapter.ProviderAdapterSessionRuntime;
       const layer = ProviderTurnControl.layer.pipe(
         Layer.provide(
           Layer.mergeAll(
