@@ -82,7 +82,7 @@ import {
   useEnvironmentHttpBaseUrl,
   type EnvironmentPresentation,
 } from "../../state/environments";
-import { useProjects, useQuietThreadShell, useVisibleThreadShells } from "../../state/entities";
+import { useProjects, useQuietThreadShell, useDestinationThreadShells } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
@@ -942,6 +942,7 @@ function ScheduledTaskRow({
   const isWebhook = task.schedule.type === "webhook";
   // The shell can leave out an older settled thread; its family read brings it back.
   useThreadFamily(environmentId, task.threadId);
+  const runStatus = reportedScheduledRunStatus(task);
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
   });
@@ -1008,11 +1009,11 @@ function ScheduledTaskRow({
               gt`Not scheduled`
             )}
           </span>
-          {reportedScheduledRunStatus(task) === "queued" ? (
+          {runStatus === "queued" ? (
             <Badge variant="outline">{gt({ context: "scheduled task run status" })`Queued`}</Badge>
-          ) : task.lastRunStatus !== "never" ? (
-            <Badge variant={statusVariant(task.lastRunStatus)}>
-              {messages(RUN_STATUS_LABELS[task.lastRunStatus])}
+          ) : runStatus !== "never" ? (
+            <Badge variant={statusVariant(runStatus)}>
+              {messages(RUN_STATUS_LABELS[runStatus])}
             </Badge>
           ) : null}
           {task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread" ? (
@@ -1484,7 +1485,7 @@ function ScheduledTaskDestination({
       : threadMode === "new_thread"
         ? gt`New thread each run`
         : gt`Started by the first run`;
-  const shells = useVisibleThreadShells(open);
+  const shells = useDestinationThreadShells(open);
   // Mounts older settled threads matching the query, which shells may leave out.
   useThreadSearch(open && projectId ? [environmentId] : [], query, {
     titlesOnly: true,

@@ -138,12 +138,12 @@ export const layerReceiver = Layer.effect(
     return DesktopTelemetryReceiver.DesktopTelemetryReceiver.of({
       ...receiver,
       requestDesktopUpdate: Effect.fn("DesktopControlRelay.requestDesktopUpdate")(
-        function (requestId, trackSwitch) {
+        function (requestId, target) {
           return relay.send({
             version: 1,
             type: "requestDesktopUpdate",
             requestId,
-            ...trackSwitch,
+            ...target,
           });
         },
       ),

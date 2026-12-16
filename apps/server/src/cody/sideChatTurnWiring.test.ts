@@ -37,6 +37,7 @@ import * as BackgroundCompactionService from "../orchestration-v2/BackgroundComp
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ProviderTurnControl from "../orchestration-v2/ProviderTurnControlService.ts";
 import * as ProviderTurnStart from "../orchestration-v2/ProviderTurnStartService.ts";
@@ -343,6 +344,7 @@ const startTurn = (options: { readonly sideChat?: boolean } = {}) =>
           }),
           Layer.mock(TurnItemPositionStore.TurnItemPositionStoreV2)({}),
           Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({}),
+          Layer.mock(ProjectStore.ProjectStoreV2)({ get: () => Effect.succeedNone }),
           Layer.mock(ThreadWorktreeRestore)({ pendingSetup: () => Effect.undefined }),
           layerNoTaskFolders,
           BackgroundCompactionService.layer,

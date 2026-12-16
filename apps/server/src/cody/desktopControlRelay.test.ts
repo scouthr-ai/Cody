@@ -96,11 +96,16 @@ describe("Cody's desktop control relay", () => {
         assert.isTrue(relay.enabled);
         assert.isTrue(appUpdate.available);
 
-        const run = yield* appUpdate.run(() => Effect.void).pipe(Effect.forkChild);
+        // A remote update names its target, so the desktop installs only that build.
+        const run = yield* appUpdate
+          .run(() => Effect.void, { targetVersion: "1.2.4" })
+          .pipe(Effect.forkChild);
         const requested = yield* relay.poll(0);
         const request = requested.messages[0];
         assert.strictEqual(request?.type, "requestDesktopUpdate");
         if (request?.type !== "requestDesktopUpdate") return;
+        assert.strictEqual(request.targetVersion, "1.2.4");
+        assert.isUndefined(request.channel);
         yield* relay.report(
           report(request.requestId, "ready-to-install", {
             status: "downloaded",

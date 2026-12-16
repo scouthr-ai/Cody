@@ -1,6 +1,7 @@
 import * as NodeSqlite from "node:sqlite";
 
 import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -157,6 +158,7 @@ function copilotQuotaLabel(
 
 type GoProbeResult =
   | { readonly windows: ReadonlyArray<ServerProviderUsageWindow>; readonly apiKey: string }
+  | { readonly failed: string }
   | "unsupported";
 
 const readGoWindows = Effect.fn("readGoWindows")(function* (keys: ReadonlyArray<string>) {
@@ -177,9 +179,18 @@ const readGoWindows = Effect.fn("readGoWindows")(function* (keys: ReadonlyArray<
   }
   // A valid Zen key can exist without a Go subscription.
   if (response.status === 403) return "unsupported" as const;
-  const body = yield* HttpClientResponse.filterStatusOk(response).pipe(
-    Effect.flatMap(HttpClientResponse.schemaBodyJson(UsageResponse)),
+  if (response.status < 200 || response.status >= 300)
+    return {
+      failed: `OpenCode Go usage request failed (HTTP ${response.status}).${
+        response.status === 401 ? " Check the OpenCode Go API key." : ""
+      }`,
+    } satisfies GoProbeResult;
+  const decoded = yield* HttpClientResponse.schemaBodyJson(UsageResponse)(response).pipe(
+    Effect.option,
   );
+  if (Option.isNone(decoded))
+    return { failed: "Could not read the OpenCode Go usage response." } satisfies GoProbeResult;
+  const body = decoded.value;
   const windows: ReadonlyArray<ServerProviderUsageWindow> = [
     {
       id: "go_rolling",
@@ -285,6 +296,18 @@ const guardProbe = <A, E, R>(probe: Effect.Effect<A, E, R>) =>
     Effect.orElseSucceed(() => "probeFailed" as const),
   );
 
+const guardGoProbe = <E, R>(probe: Effect.Effect<GoProbeResult, E, R>) =>
+  probe.pipe(
+    Effect.timeout("5 seconds"),
+    Effect.catch((error) =>
+      Effect.succeed({
+        failed: Cause.isTimeoutError(error)
+          ? "The OpenCode Go usage check timed out after 5 seconds."
+          : "Could not reach OpenCode Go to read usage.",
+      } satisfies GoProbeResult),
+    ),
+  );
+
 /**
  * Subscription limits for the accounts OpenCode is signed in to: OpenCode Go
  * and GitHub Copilot. External OpenCode servers own their credentials; never
@@ -299,6 +322,8 @@ export const readOpenCodeUsageLimits = Effect.fn("readOpenCodeUsageLimits")(func
 }) {
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   const unsupported = makeUnavailableUsageLimits({ checkedAt, reason: "unsupported" });
+  const failed = (message: string) =>
+    makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed", message });
   if (!input.enabled || input.serverUrl.trim()) return unsupported;
 
   return yield* Effect.gen(function* () {
@@ -351,7 +376,7 @@ export const readOpenCodeUsageLimits = Effect.fn("readOpenCodeUsageLimits")(func
       {
         "OpenCode Go": input.copilotOnly
           ? Effect.succeed("unsupported" as const)
-          : guardProbe(readGoWindows(goKeys)),
+          : guardGoProbe(readGoWindows(goKeys)),
         "GitHub Copilot": Option.isSome(copilotAuth)
           ? guardProbe(readCopilotWindows(copilotAuth.value))
           : Effect.succeed("unsupported" as const),
@@ -359,16 +384,18 @@ export const readOpenCodeUsageLimits = Effect.fn("readOpenCodeUsageLimits")(func
       { concurrency: "unbounded" },
     );
     const go = probes["OpenCode Go"];
+    const goUsage = typeof go === "object" && "windows" in go ? go : undefined;
+    const goFailure = typeof go === "object" && "failed" in go ? go.failed : undefined;
     const copilot = probes["GitHub Copilot"];
     const windows = [
-      ...(typeof go === "string" ? [] : go.windows),
+      ...(goUsage?.windows ?? []),
       ...(typeof copilot === "string" ? [] : copilot.windows),
     ];
     if (windows.length > 0) {
       return {
         ...makeUsageLimits({ checkedAt, windows }),
         credentialFingerprint: yield* credentialFingerprint({
-          goKey: typeof go === "string" ? undefined : go.apiKey,
+          goKey: goUsage?.apiKey,
           copilot:
             typeof copilot === "string" || Option.isNone(copilotAuth)
               ? undefined
@@ -376,24 +403,19 @@ export const readOpenCodeUsageLimits = Effect.fn("readOpenCodeUsageLimits")(func
         }),
       };
     }
-    const failed = [
-      ...(go === "probeFailed" ? ["OpenCode Go"] : []),
-      ...(copilot === "probeFailed" ? ["GitHub Copilot"] : []),
-    ];
-    return failed.length > 0
-      ? makeUnavailableUsageLimits({
-          checkedAt,
-          reason: "probeFailed",
-          message: `${failed.join(" and ")} could not read usage.`,
-        })
-      : unsupported;
+    const copilotFailed = copilot === "probeFailed";
+    if (goFailure !== undefined && copilotFailed)
+      return failed("OpenCode Go and GitHub Copilot could not read usage.");
+    if (goFailure !== undefined) return failed(goFailure);
+    if (copilotFailed) return failed("GitHub Copilot could not read usage.");
+    return unsupported;
   }).pipe(
     Effect.orElseSucceed(() =>
-      makeUnavailableUsageLimits({
-        checkedAt,
-        reason: "probeFailed",
-        message: "OpenCode could not read its credentials.",
-      }),
+      failed(
+        `Could not read OpenCode credentials (${
+          input.environment.OPENCODE_AUTH_CONTENT ? "OPENCODE_AUTH_CONTENT" : "auth.json"
+        }).`,
+      ),
     ),
   );
 });
