@@ -1,4 +1,3 @@
-import { classifyWorkEntry, findAnswerBeforeWrapUp, type TurnSequenceItem } from "./turnAnswer.ts";
 import type { ThreadPendingApproval, ThreadPendingUserInput } from "../state/threadRequests.ts";
 import type { ThreadHistoryRow } from "../state/threadHistoryMerge.ts";
 import { linkRequestTargetName } from "../linkRequest.ts";
@@ -1700,19 +1699,6 @@ function deriveThreadFeedRunFolds(
       terminalEntryIndex >= 0 ? (group.entries[terminalEntryIndex] ?? null) : null;
     const effectiveTerminalEntryIndex =
       terminalEntry !== null ? terminalEntryIndex : group.entries.length;
-    const answerBeforeWrapUpId = findAnswerBeforeWrapUp(
-      group.entries.flatMap((entry): TurnSequenceItem[] => {
-        if (entry.type === "message")
-          return entry.message.role === "assistant"
-            ? [{ kind: "assistant", id: entry.id, text: entry.message.text }]
-            : [];
-        if (entry.type !== "activity-group") return [];
-        return entry.activities.flatMap((activity) => {
-          const item = classifyWorkEntry({ itemType: activity.projectedItem.item.type });
-          return item === null ? [] : [item];
-        });
-      }),
-    );
     // Folded dividers lose their place in the turn, so only the latest stays visible.
     const visibleCompactionId = group.entries.findLast(
       (entry) => entry.type === "activity-group" && isContextCompactionActivityGroup(entry),
@@ -1720,7 +1706,7 @@ function deriveThreadFeedRunFolds(
     const hiddenEntryIds = new Set(
       group.entries
         .filter((entry, index) => {
-          if (entry === terminalEntry || entry.id === answerBeforeWrapUpId) return false;
+          if (entry === terminalEntry) return false;
           if (foldAgents && isAgentGroup(entry)) return true;
           const isCompaction =
             entry.type === "activity-group" && isContextCompactionActivityGroup(entry);
@@ -2098,12 +2084,6 @@ function zenAnswerMessageIds(
 ): ReadonlySet<MessageId> {
   const replies: Array<{ readonly message: ThreadFeedMessage; readonly index: number }> = [];
   const lastReplyByResponse = new Map<string, MessageId>();
-  const itemsByResponse = new Map<string, TurnSequenceItem[]>();
-  const addItem = (key: string, item: TurnSequenceItem) => {
-    const items = itemsByResponse.get(key);
-    if (items === undefined) itemsByResponse.set(key, [item]);
-    else items.push(item);
-  };
   const keptAnswers = new Set(finalAnswerIds(feed));
   let userMessages = 0;
   let awaitingReply = false;
@@ -2122,21 +2102,10 @@ function zenAnswerMessageIds(
     if (candidate !== null && reply !== null) keptAnswers.add(candidate);
     candidate = null;
     if (answering && startsResponse(entry)) answeringFrom = index + 1;
-    if (entry.type === "activity-group") {
-      for (const activity of entry.activities) {
-        const item = classifyWorkEntry({ itemType: activity.projectedItem.item.type });
-        if (item !== null) addItem(entry.runId ?? `runless:${userMessages}`, item);
-      }
-    }
     if (entry.type === "message" && entry.message.role === "user") {
       userMessages += 1;
       awaitingReply = isSteerMessage(entry.message);
     } else if (reply !== null) {
-      addItem(reply.runId ?? `runless:${userMessages}`, {
-        kind: "assistant",
-        id: reply.id,
-        text: reply.text,
-      });
       replies.push({ message: reply, index });
       const isAsync =
         reply.projectedItem?.item.type === "assistant_message" &&
@@ -2150,12 +2119,7 @@ function zenAnswerMessageIds(
       }
     }
   }
-  const terminal = new Set<string>(lastReplyByResponse.values());
-  // Cody: a turn's answer stays beside the short wrap-up that follows it.
-  for (const items of itemsByResponse.values()) {
-    const answerId = findAnswerBeforeWrapUp(items);
-    if (answerId !== null) terminal.add(answerId);
-  }
+  const terminal = new Set(lastReplyByResponse.values());
   return new Set(
     replies
       .filter(

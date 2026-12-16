@@ -12,7 +12,6 @@ import {
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { mSource } from "gt-react";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
@@ -33,7 +32,6 @@ import {
   liveAnswerPreview,
   deriveMessagesTimelineRowsWithState,
   type MessagesTimelineRow,
-  timelineTurnFoldRunIdsByEntryId,
   workEntryDisplayLabel,
   workEntryIsVisibleInGroup,
 } from "./MessagesTimeline.logic";
@@ -1277,119 +1275,6 @@ describe("deriveMessagesTimelineRows", () => {
 });
 
 describe("v2 run and attempt history", () => {
-  it.each([
-    { toolCalls: 1, imported: false, subagent: false },
-    { toolCalls: 4, imported: false, subagent: false },
-    { toolCalls: 1, imported: true, subagent: false },
-    { toolCalls: 1, imported: false, subagent: true },
-  ])(
-    "preserves answers with $toolCalls calls, imported=$imported, subagent=$subagent",
-    ({ toolCalls, imported, subagent }) => {
-      const runId = imported ? null : RunId.make("wrap-up-run");
-      const message = (id: string, text: string, seconds: number): TimelineEntry => ({
-        id,
-        kind: "message",
-        createdAt: `2026-01-01T00:00:0${seconds}Z`,
-        message: {
-          id: MessageId.make(id),
-          role: "assistant",
-          text,
-          runId,
-          streaming: false,
-          createdAt: `2026-01-01T00:00:0${seconds}Z`,
-          updatedAt: `2026-01-01T00:00:0${seconds}Z`,
-        },
-      });
-      const entries: TimelineEntry[] = [
-        message("opening", "Checking the code.", 0),
-        message("answer", "The answer and its supporting evidence. ".repeat(12), 1),
-      ];
-      if (imported) {
-        const prompt = message("prompt", "Question", 0);
-        if (prompt.kind === "message")
-          entries.unshift({ ...prompt, message: { ...prompt.message, role: "user" } });
-      }
-      if (subagent) {
-        const now = DateTime.makeUnsafe("2026-01-01T00:00:02Z");
-        entries.push(
-          ...deriveTimelineEntriesFromVisibleTurnItems({
-            optimisticMessages: [],
-            visibleTurnItems: [
-              {
-                item: {
-                  id: TurnItemId.make("child"),
-                  threadId: ThreadId.make("thread"),
-                  runId,
-                  nodeId: NodeId.make("child-node"),
-                  providerThreadId: null,
-                  providerTurnId: null,
-                  nativeItemRef: null,
-                  parentItemId: null,
-                  ordinal: 2,
-                  status: "completed",
-                  title: "Investigate",
-                  startedAt: now,
-                  completedAt: now,
-                  updatedAt: now,
-                  type: "subagent",
-                  subagentId: NodeId.make("child-node"),
-                  origin: "provider_native",
-                  providerInstanceId: "opencode",
-                  prompt: "Investigate",
-                  result: "Done",
-                  childThreadId: null,
-                },
-              } as unknown as OrchestrationV2ProjectedTurnItem,
-            ],
-          }),
-        );
-      }
-      for (let index = 0; index < toolCalls; index++)
-        entries.push({
-          id: `cleanup-${index}`,
-          kind: "work",
-          createdAt: `2026-01-01T00:00:0${index + 2}Z`,
-          entry: {
-            id: `cleanup-${index}`,
-            runId,
-            createdAt: `2026-01-01T00:00:0${index + 2}Z`,
-            label: "Ran command",
-            tone: "tool",
-            itemType: "command_execution",
-            toolLifecycleStatus: "completed",
-          },
-        });
-      entries.push(message("wrap-up", "Closed the test browser.", 8));
-      const rows = deriveMessagesTimelineRows({
-        timelineEntries: entries,
-        isWorking: false,
-        turnDiffSummaries: [],
-        supportsConversationRollback: false,
-      });
-      expect(rows.some((row) => row.kind === "message" && row.message.id === "answer")).toBe(
-        toolCalls <= 3 && !subagent,
-      );
-      expect(rows.some((row) => row.kind === "message" && row.message.id === "wrap-up")).toBe(true);
-      const zenRows = deriveMessagesTimelineRows({
-        timelineEntries: entries,
-        isWorking: false,
-        turnDiffSummaries: [],
-        supportsConversationRollback: false,
-        toolCallVisibility: "zen",
-      });
-      expect(zenRows.some((row) => row.kind === "message" && row.message.id === "answer")).toBe(
-        toolCalls <= 3 && !subagent,
-      );
-      // Find opens a fold only for an answer the timeline actually hides.
-      expect(
-        timelineTurnFoldRunIdsByEntryId(
-          { timelineEntries: entries, isWorking: false },
-          mSource,
-        ).get("answer") ?? null,
-      ).toEqual(toolCalls <= 3 && !subagent ? null : expect.anything());
-    },
-  );
-
   it("folds settled-turn commentary and work behind a Worked-for row", () => {
     const timelineEntries = [
       {

@@ -344,9 +344,6 @@ it("opens Edit on the first destination prompt and only offers a conversation re
   await page.getByRole("button", { name: "Revert and keep changes" }).click();
   expect(onConfirm).toHaveBeenCalledWith(1, MessageId.make("destination"), false);
 });
-// Cody leaves a long reply unfolded when a short wrap-up follows it, so the
-// final reply must be long for the progress before it to fold.
-const FINAL_ANSWER = "The final answer. ".repeat(20);
 
 describe("MessagesTimeline work rows", () => {
   it("stays at the end when a shorter question reveals an unmeasured earlier reply", async () => {
@@ -486,7 +483,8 @@ describe("MessagesTimeline work rows", () => {
         message(`Earlier context ${index}`, {}, `context-${index}`),
       ),
       message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
-      message(FINAL_ANSWER, { role: "assistant", runId }, "final"),
+      work("work-step", { runId, label: "Ran check", tone: "tool" }),
+      message("Done", { role: "assistant", runId }, "final"),
     ];
     await using screen = await render(<MessagesTimeline {...props} timelineEntries={entries} />, {
       container,

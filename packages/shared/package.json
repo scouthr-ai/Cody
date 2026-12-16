@@ -772,10 +772,6 @@
     "./turnFoldReplies": {
       "types": "./src/turnFoldReplies.ts",
       "import": "./src/turnFoldReplies.ts"
-    },
-    "./turnAnswer": {
-      "types": "./src/turnAnswer.ts",
-      "import": "./src/turnAnswer.ts"
     }
   },
   "scripts": {

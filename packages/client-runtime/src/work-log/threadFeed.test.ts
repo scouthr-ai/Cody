@@ -1438,56 +1438,6 @@ describe("buildThreadFeed", () => {
     ).toBe(true);
   });
 
-  it.each([1, 4])("keeps the answer before a wrap-up within %s cleanup calls", (toolCalls) => {
-    const reply = (id: string, text: string) => ({
-      ...assistantMessage(),
-      id: TurnItemId.make(id),
-      messageId: MessageId.make(id),
-      text,
-    });
-    const items = [
-      projected(userMessage(), 0),
-      projected(reply("opening", "Checking the code."), 1),
-      projected(reply("answer", "The answer and its supporting evidence. ".repeat(12)), 2),
-    ];
-    for (let index = 0; index < toolCalls; index++)
-      items.push(projected({ ...command(), id: TurnItemId.make(`cleanup-${index}`) }, index + 3));
-    items.push(projected(reply("wrap-up", "Closed the test browser."), 8));
-    const shown = deriveThreadFeedPresentation(
-      buildThreadFeed(items),
-      {
-        runId,
-        status: "completed",
-        startedAt: "2026-06-20T00:00:01.000Z",
-        completedAt: "2026-06-20T00:00:09.000Z",
-      },
-      new Set(),
-    );
-    expect(
-      shown.some(
-        (entry) => entry.type === "message" && entry.message.text.startsWith("The answer"),
-      ),
-    ).toBe(toolCalls <= 3);
-    const zen = deriveThreadFeedPresentation(
-      buildThreadFeed(items),
-      {
-        runId,
-        status: "completed",
-        startedAt: "2026-06-20T00:00:01.000Z",
-        completedAt: "2026-06-20T00:00:09.000Z",
-      },
-      new Set(),
-      new Set(),
-      null,
-      false,
-      undefined,
-      { toolCallVisibility: "zen", revealedMessageId: null },
-    );
-    expect(
-      zen.some((entry) => entry.type === "message" && entry.message.text.startsWith("The answer")),
-    ).toBe(toolCalls <= 3);
-  });
-
   it("keeps a settled run's still-running subagents visible while its other work folds", () => {
     const subagent = (
       id: string,

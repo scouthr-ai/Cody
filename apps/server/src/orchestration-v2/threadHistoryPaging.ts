@@ -14,7 +14,6 @@ import {
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
 } from "@t3tools/shared/turnFoldReplies";
-import { wrapUpAnswerId } from "../cody/wrapUpAnswer.ts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
@@ -456,11 +455,6 @@ function computeCompletedRunTurnFoldInfo<Row extends HistoryRow>(
       retainedAssistantIds.add(String(runRows[terminalAssistantIndex]!.sourceItemId));
     }
     for (const id of finalAnswerIds) retainedAssistantIds.add(id);
-    const codyAnswerId = wrapUpAnswerId(
-      runRows,
-      ({ item }) => !isWithdrawnAssistantItem(item) && !isBlankSettledAssistantItem(item),
-    );
-    if (codyAnswerId !== null) retainedAssistantIds.add(codyAnswerId);
     for (const id of selectTurnFoldSteerAnswerIds(replyEntries, { includeConfirmingReply: true })) {
       retainedAssistantIds.add(id);
     }

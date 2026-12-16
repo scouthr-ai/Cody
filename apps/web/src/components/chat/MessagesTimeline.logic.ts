@@ -16,11 +16,6 @@ import {
   waitingOnSubagentsLabel,
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import * as Equal from "effect/Equal";
-import {
-  classifyWorkEntry,
-  findAnswerBeforeWrapUp,
-  type TurnSequenceItem,
-} from "@t3tools/client-runtime/work-log/turn-answer";
 import { shallow } from "zustand/vanilla/shallow";
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import {
@@ -819,48 +814,6 @@ function deriveTerminalAssistantMessageIds(timelineEntries: ReadonlyArray<Timeli
   return new Set(lastAssistantMessageIdByResponseKey.values());
 }
 
-function deriveWrapUpAnswerMessageIds(entries: ReadonlyArray<TimelineEntry>) {
-  const groups = new Map<RunId, TurnSequenceItem[]>();
-  let runlessKey: RunId | null = null;
-  for (const entry of entries) {
-    if (timelineEntryStartsResponse(entry)) {
-      const boundaryRunId =
-        entry.kind === "message"
-          ? entry.message.runId
-          : entry.kind === "work"
-            ? entry.entry.runId
-            : null;
-      runlessKey = boundaryRunId == null ? RunId.make(`runless:${entry.id}`) : null;
-      continue;
-    }
-    const runId =
-      entry.kind === "event"
-        ? (entry.projectedItem.item.runId ?? runlessKey)
-        : timelineEntryFoldRunId(entry, runlessKey);
-    if (runId === null) continue;
-    const item: TurnSequenceItem | null =
-      entry.kind === "message"
-        ? entry.message.role === "assistant"
-          ? { kind: "assistant", id: entry.message.id, text: entry.message.text }
-          : null
-        : entry.kind === "work"
-          ? classifyWorkEntry(entry.entry)
-          : entry.kind === "event" && entry.projectedItem.item.type === "subagent"
-            ? { kind: "boundary" }
-            : null;
-    if (item === null) continue;
-    const items = groups.get(runId) ?? [];
-    items.push(item);
-    groups.set(runId, items);
-  }
-  return new Set(
-    Array.from(groups.values()).flatMap((items) => {
-      const id = findAnswerBeforeWrapUp(items);
-      return id === null ? [] : [id];
-    }),
-  );
-}
-
 interface TurnFold {
   runId: RunId;
   anchorEntryId: string;
@@ -1411,7 +1364,6 @@ function deriveTurnFolds(input: {
   timelineEntries: ReadonlyArray<TimelineEntry>;
   turnGroups?: ReturnType<typeof groupTimelineEntriesByTurn>;
   terminalAssistantMessageIds: ReadonlySet<string>;
-  wrapUpAnswerMessageIds: ReadonlySet<string>;
   latestRun: TimelineLatestRun | null;
   unfoldedRunIds: ReadonlySet<RunId>;
   runlessWorkActive: boolean;
@@ -1472,10 +1424,7 @@ function deriveTurnFolds(input: {
     // Folded dividers lose their place in the turn, so only the latest stays visible.
     const visibleCompactionId = group.entries.findLast(timelineEntryIsCompaction)?.id;
     for (const [index, entry] of group.entries.entries()) {
-      if (
-        entry === terminalEntry ||
-        (entry.kind === "message" && input.wrapUpAnswerMessageIds.has(entry.message.id))
-      ) {
+      if (entry === terminalEntry) {
         continue;
       }
       const isCompaction = timelineEntryIsCompaction(entry);
@@ -1854,8 +1803,6 @@ function timelineRowEntries(
       : null;
     const answeringFrom = answering ? lastResponseBoundaryIndex(entries) + 1 : entries.length;
     const terminalIds = deriveTerminalAssistantMessageIds(entries);
-    // Cody: a turn's answer stays beside the short wrap-up that follows it.
-    for (const id of deriveWrapUpAnswerMessageIds(entries)) terminalIds.add(id);
     const steerAnswerIds = deriveInFlightSteerAnswerIds(entries);
     const retainedReplyIds = retainedAssistantReplyEntryIds(entries);
     const foldRetainedIds = deriveFoldRetainedAssistantEntryIds(entries);
@@ -1910,7 +1857,6 @@ function deriveTimelineTurnFolds(
   return deriveTurnFolds({
     timelineEntries,
     terminalAssistantMessageIds: deriveTerminalAssistantMessageIds(timelineEntries),
-    wrapUpAnswerMessageIds: deriveWrapUpAnswerMessageIds(timelineEntries),
     latestRun: input.latestRun ?? null,
     unfoldedRunIds: activeVisualResponseRunIds,
     runlessWorkActive: input.isWorking && input.runlessWorkActive === true,
@@ -1979,7 +1925,6 @@ export function deriveMessagesTimelineRows(
     : new Map<MessageId, number>();
   const nextRows: MessagesTimelineRow[] = [];
   const terminalAssistantMessageIds = deriveTerminalAssistantMessageIds(timelineEntries);
-  const wrapUpAnswerMessageIds = deriveWrapUpAnswerMessageIds(timelineEntries);
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
   const liveSubagentEntryIds = liveSubagentCardEntryIds(timelineEntries);
   const retainedAssistantReplyIds = retainedAssistantReplyEntryIds(timelineEntries);
@@ -2013,7 +1958,6 @@ export function deriveMessagesTimelineRows(
           timelineEntries: timelineEntries,
           turnGroups,
           terminalAssistantMessageIds,
-          wrapUpAnswerMessageIds,
           latestRun: input.latestRun ?? null,
           unfoldedRunIds: activeVisualResponseRunIds,
           runlessWorkActive,
@@ -2774,8 +2718,7 @@ export function deriveMessagesTimelineRows(
 
     const showAssistantMeta =
       timelineEntry.message.role === "assistant" &&
-      (terminalAssistantMessageIds.has(timelineEntry.message.id) ||
-        wrapUpAnswerMessageIds.has(timelineEntry.message.id)) &&
+      terminalAssistantMessageIds.has(timelineEntry.message.id) &&
       !assistantResponseStillInProgress;
 
     nextRows.push({

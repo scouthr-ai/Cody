@@ -16262,10 +16262,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             yield* addAssistant(budgetThread, runBudget, nodeBudget, ord++, `${i}:${largeBody}`),
           );
         }
-        // Cody keeps an answer followed by a wrap-up within three tool calls inline.
-        for (let i = 0; i < 4; i += 1) {
-          yield* addWork(budgetThread, runBudget, nodeBudget, ord++);
-        }
+        yield* addWork(budgetThread, runBudget, nodeBudget, ord++);
         yield* addAssistant(budgetThread, runBudget, nodeBudget, ord++, "Budget run finished.");
         const budgetSnap = yield* store.getThreadSnapshotWindow(budgetThread, {
           rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,

@@ -48,12 +48,6 @@ function resolveFinalAssistantTextForTurn(
   userRowIndex: number,
 ) {
   let finalAssistantText: string | null = null;
-  // A settled turn marks its answer with a metadata row. When a short wrap-up
-  // follows the answer, both carry one and the answer comes first. Several
-  // turns can follow one prompt (a background agent waking the thread), so the
-  // last turn's first marked row wins.
-  let answerText: string | null = null;
-  let answerTurnId: string | null = null;
   for (let index = userRowIndex + 1; index < rows.length; index += 1) {
     const row = rows[index];
     if (row?.kind !== "message") {
@@ -64,13 +58,9 @@ function resolveFinalAssistantTextForTurn(
     }
     if (row.message.role === "assistant" && /\S/.test(row.message.text)) {
       finalAssistantText = row.message.text;
-      if (row.showAssistantMeta && (answerText === null || row.message.runId !== answerTurnId)) {
-        answerText = row.message.text;
-        answerTurnId = row.message.runId ?? null;
-      }
     }
   }
-  return answerText ?? finalAssistantText;
+  return finalAssistantText;
 }
 
 // Elements whose children run together; every other element is separated by a space.
