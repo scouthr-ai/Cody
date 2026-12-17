@@ -32,9 +32,10 @@ import * as Path from "effect/Path";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
-import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as BackgroundCompactionService from "../orchestration-v2/BackgroundCompactionService.ts";
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
+import * as DelegateLaunches from "../orchestration-v2/DelegateLaunches.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -48,6 +49,7 @@ import * as TurnItemPositionStore from "../orchestration-v2/TurnItemPositionStor
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
 import { SIDE_CHAT_RULES } from "./sideChatRules.ts";
@@ -348,6 +350,7 @@ const startTurn = (options: { readonly sideChat?: boolean } = {}) =>
           Layer.mock(ThreadWorktreeRestore)({ pendingSetup: () => Effect.undefined }),
           layerNoTaskFolders,
           BackgroundCompactionService.layer,
+          DelegateLaunches.layer.pipe(Layer.provide(ProviderInstanceRegistry.layerEmpty)),
         ),
       ),
     );
