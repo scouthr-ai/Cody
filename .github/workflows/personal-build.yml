@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   bundle:
-    if: github.repository == 'vedprakash2302/Cody' && github.ref == 'refs/heads/personal/main'
+    if: github.repository == 'scouthr-ai/Cody' && github.ref == 'refs/heads/personal/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     outputs:
@@ -130,7 +130,7 @@ jobs:
       version: ${{ needs.bundle.outputs.version }}
       ref: ${{ github.sha }}
       release_channel: nightly
-      desktop_update_repository: vedprakash2302/Cody
+      desktop_update_repository: scouthr-ai/Cody
       relay_client_tracing: false
       clerk_publishable_key: ${{ needs.bundle.outputs.clerk_key }}
       clerk_jwt_template: ${{ needs.bundle.outputs.clerk_template }}
@@ -162,7 +162,7 @@ jobs:
       version: ${{ needs.bundle.outputs.version }}
       ref: ${{ github.sha }}
       release_channel: nightly
-      desktop_update_repository: vedprakash2302/Cody
+      desktop_update_repository: scouthr-ai/Cody
       relay_client_tracing: false
       clerk_publishable_key: ${{ needs.bundle.outputs.clerk_key }}
       clerk_jwt_template: ${{ needs.bundle.outputs.clerk_template }}
@@ -176,7 +176,7 @@ jobs:
     with:
       label: Cody macOS Apple Silicon
       # The Apple Speech helper needs Xcode 26, the default on macos-26.
-      runner: macos-26
+      runner: blacksmith-6vcpu-macos-26
       platform: mac
       target: dmg
       arch: arm64
@@ -186,7 +186,7 @@ jobs:
       version: ${{ needs.bundle.outputs.version }}
       ref: ${{ github.sha }}
       release_channel: nightly
-      desktop_update_repository: vedprakash2302/Cody
+      desktop_update_repository: scouthr-ai/Cody
       relay_client_tracing: false
       clerk_publishable_key: ${{ needs.bundle.outputs.clerk_key }}
       clerk_jwt_template: ${{ needs.bundle.outputs.clerk_template }}

@@ -4226,7 +4226,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     packageManager: rootPackageJson.packageManager,
     description: "Cody desktop build",
     license: "MIT",
-    homepage: "https://github.com/vedprakash2302/Cody",
+    homepage: "https://github.com/scouthr-ai/Cody",
     author: "T3 Tools",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(

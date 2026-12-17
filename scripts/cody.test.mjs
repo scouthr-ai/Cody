@@ -49,15 +49,15 @@ test("finds integration from a feature worktree and resolves either remote conve
   git(repo, "worktree", "add", "-b", "feat/test", feature);
   Assert.equal(NodePath.resolve(integrationCheckout(feature)), NodePath.resolve(repo));
   git(repo, "remote", "add", "origin", "https://github.com/pingdotgg/t3code.git");
-  git(repo, "remote", "add", "personal", "git@github.com:vedprakash2302/Cody.git");
+  git(repo, "remote", "add", "personal", "git@github.com:scouthr-ai/Cody.git");
   Assert.deepEqual(resolveRemotes(feature), { personal: "personal", upstream: "origin" });
   git(repo, "remote", "rename", "origin", "t3");
   git(repo, "remote", "rename", "personal", "origin");
   Assert.deepEqual(resolveRemotes(feature), { personal: "origin", upstream: "t3" });
   git(repo, "remote", "set-url", "--push", "origin", "https://github.com/pingdotgg/t3code.git");
   Assert.throws(() => resolveRemotes(repo), /push URL/);
-  Assert.equal(repositoryOf("https://github.com/vedprakash2302/Cody.git"), "vedprakash2302/cody");
-  Assert.equal(repositoryOf("https://example.com/vedprakash2302/Cody.git"), null);
+  Assert.equal(repositoryOf("https://github.com/scouthr-ai/Cody.git"), "scouthr-ai/cody");
+  Assert.equal(repositoryOf("https://example.com/scouthr-ai/Cody.git"), null);
 });
 
 test("refuses dirty integration state", (t) => {

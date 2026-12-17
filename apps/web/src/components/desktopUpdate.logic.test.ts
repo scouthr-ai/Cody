@@ -109,10 +109,10 @@ describe("desktop update UI helpers", () => {
     "falls back to Cody's releases for an invalid configured repository: %s",
     (repository) => {
       expect(getDesktopUpdateReleaseHistoryUrl(repository)).toBe(
-        "https://github.com/vedprakash2302/Cody/releases",
+        "https://github.com/scouthr-ai/Cody/releases",
       );
       expect(getDesktopUpdateReleaseUrl("1.2.3", repository)).toBe(
-        "https://github.com/vedprakash2302/Cody/releases/tag/v1.2.3",
+        "https://github.com/scouthr-ai/Cody/releases/tag/v1.2.3",
       );
     },
   );

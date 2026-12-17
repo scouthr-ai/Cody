@@ -494,7 +494,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.deepStrictEqual(config.publish, [
           {
             provider: "github",
-            owner: "vedprakash2302",
+            owner: "scouthr-ai",
             repo: "Cody",
             releaseType: "prerelease",
             channel: "nightly",
@@ -506,7 +506,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
             env: {
-              CODY_DESKTOP_UPDATE_REPOSITORY: "vedprakash2302/Cody",
+              CODY_DESKTOP_UPDATE_REPOSITORY: "scouthr-ai/Cody",
               GITHUB_REPOSITORY: "pingdotgg/t3code",
             },
           }),
@@ -602,7 +602,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       Effect.provide(
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
-            env: { CODY_DESKTOP_UPDATE_REPOSITORY: "vedprakash2302/Cody" },
+            env: { CODY_DESKTOP_UPDATE_REPOSITORY: "scouthr-ai/Cody" },
           }),
         ),
       ),

@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
-const fork = "vedprakash2302/cody";
+const fork = "scouthr-ai/cody";
 const upstream = "pingdotgg/t3code";
 const integrationBranch = "personal/main";
 
@@ -201,14 +201,14 @@ export function main(action, cwd = process.cwd()) {
           "run",
           "personal-build.yml",
           "--repo",
-          "vedprakash2302/Cody",
+          "scouthr-ai/Cody",
           "--ref",
           integrationBranch,
         ],
         root,
       );
       console.log(
-        "Build requested: https://github.com/vedprakash2302/Cody/actions/workflows/personal-build.yml\nThe workflow publishes downloads and the Cody nightly update feed when all platform jobs succeed. Older preview installations need one manual upgrade.",
+        "Build requested: https://github.com/scouthr-ai/Cody/actions/workflows/personal-build.yml\nThe workflow publishes downloads and the Cody nightly update feed when all platform jobs succeed. Older preview installations need one manual upgrade.",
       );
     } else {
       console.log(

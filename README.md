@@ -1,6 +1,6 @@
 # Cody
 
-Cody is Ved's personal fork of [T3 Code](https://github.com/pingdotgg/t3code), combining upstream updates with personal fixes. Cody is unofficial and is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. Download Cody from [this fork's releases](https://github.com/vedprakash2302/Cody/releases).
+Cody is Ved's personal fork of [T3 Code](https://github.com/pingdotgg/t3code), combining upstream updates with personal fixes. Cody is unofficial and is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. Download Cody from [this fork's releases](https://github.com/scouthr-ai/Cody/releases).
 
 Desktop builds from this checkout install as Cody and can run
 alongside the official T3 Code app, including Nightly. Cody keeps its conversations and

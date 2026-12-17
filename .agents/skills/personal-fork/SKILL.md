@@ -5,7 +5,7 @@ description: Develop and publish features or fixes for Ved's T3 Code fork, integ
 
 # Maintain the personal T3 Code fork
 
-Use this skill for `vedprakash2302/Cody`. Upstream is `pingdotgg/t3code`. Read the repository's `AGENTS.md` and `CONTRIBUTING.md` first. This skill does not authorize a commit, push, PR, release, installation, or restart by itself. Follow the user's requested scope and the agent's Git permissions.
+Use this skill for `scouthr-ai/Cody`. Upstream is `pingdotgg/t3code`. Read the repository's `AGENTS.md` and `CONTRIBUTING.md` first. This skill does not authorize a commit, push, PR, release, installation, or restart by itself. Follow the user's requested scope and the agent's Git permissions.
 
 ## Establish the checkout and task
 
@@ -43,13 +43,13 @@ When the user authorizes publishing the feature:
 1. Inspect status, staged and unstaged diffs, and recent commits. Commit only the intended changes, following the repository's commit style.
 2. Push the feature branch to the personal fork. Use the full destination ref when there is any naming ambiguity.
 3. Review the complete `origin/main...HEAD` diff. It must not contain the fork's sync workflows, this skill, or unrelated personal patches.
-4. If the user requested an upstream PR, create it with base `pingdotgg/t3code:main` and head `vedprakash2302:feat/my-feature`. Use `gh`, include the required evidence, and register the PR with the thread's PR-linking tool immediately.
+4. If the user requested an upstream PR, create it with base `pingdotgg/t3code:main` and head `scouthr-ai:feat/my-feature`. Use `gh`, include the required evidence, and register the PR with the thread's PR-linking tool immediately.
 
 For example, after the relevant authorization:
 
 ```sh
 git push -u personal HEAD:refs/heads/feat/my-feature
-gh pr create --repo pingdotgg/t3code --base main --head vedprakash2302:feat/my-feature
+gh pr create --repo pingdotgg/t3code --base main --head scouthr-ai:feat/my-feature
 ```
 
 Do not merge `personal/main` into a contribution branch. Update that branch from upstream instead. Prefer a merge for a published branch unless the user explicitly requests a history rewrite.
@@ -220,7 +220,7 @@ These come from earlier syncs. Each run starts in a fresh thread, so anything le
 
 - Upstream made side chats and subagents one panel surface (#39515): `SideChatPane.tsx` became `SideThreadPane.tsx`, surface ids went from `side-chat:<id>` to `thread:<id>`, and `openSideChat` became `openThread`. Cody's title menu, bar and `CodySideChatComposers` sit in its side chat header and body, and `sideChats.ts` reads the `thread:` prefix. Cody's own buttons always open the panel; upstream's "Open subagents and side chats in" setting only changes upstream's clicks.
 - Upstream's WSL backend follows a `T3CODE_HOME` exported by the distro's login shell (#39771) for both the runtime cache and the server's home. Cody passes `CODY_WSL_HOME` (null) in `DesktopBackendConfiguration.ts` instead, so a T3 setting never moves Cody's data or prunes T3's runtimes, and `runtimeParentAssignment(null)` means `~/.cody/wsl-runtime`. The packaged-runtime test in `DesktopBackendConfiguration.test.ts` checks both.
-- Apple Speech (#34027) needs Xcode 26 to build its macOS helper. Upstream builds mac on Blacksmith `macos-26`; Cody's `personal-build.yml` uses GitHub's `macos-26` for the same reason (`macos-15` fails with "requires Xcode 26 or later").
+- Apple Speech (#34027) needs Xcode 26 to build its macOS helper. Upstream builds mac on Blacksmith `macos-26`; Cody's `personal-build.yml` uses `blacksmith-6vcpu-macos-26` for the same reason (`macos-15` fails with "requires Xcode 26 or later").
 - Apple Speech (#34027) added a helper build beside Cody's Windows sign-in helper in `dev-electron.mjs` and `build-desktop-artifact.ts`; keep both, and its macOS speech permission text says Cody.
 - Multi-repository projects (#35925) add `projectIsGitRepo` and `plainProjectBaseBranch` to `planComposerTurn`, and `repositories` beside Cody's `baseRef` in every `prepareWorktree` (web send, multiple-model send, mobile `buildProjectThreadStartTurnInput` and outbox delivery). Keep both. Cody's `worktreeBaseRef` applies unless `projectIsGitRepo` is `false`; a plain folder keeps upstream's `HEAD` base. Since #54929 `projectIsGitRepo` may be `undefined` while Git status loads and `baseBranchForWorktree` is then `undefined` (the server picks the base); Cody's resolved `worktreeBaseBranch` takes the place of upstream's `activeThreadBranch` there, and client-runtime's `startThreadTurn` sends `baseRef ?? baseBranch` only when one is set. `sideChatTurnWiring.test.ts` provides `layerNoTaskFolders` from `ProviderTurnStartService.testkit.ts`.
 - Upstream sends slash commands verbatim when context is pending (#30261, `slashCommand` in `ProviderTurnStartService`). Cody's `codyProviderText` still skips only native goal commands; `withSideChatRules` already leaves any `/` command untouched. Upstream's resume-without-native-resume tests (#40764) run on the side chat harness, so their expected text wraps "Continue where you left off." in `withSideChatRules`.
@@ -252,7 +252,7 @@ When the user requests a candidate release, the agent must first fetch current u
 After pushing the checked combined branch:
 
 ```sh
-gh workflow run personal-build.yml --repo vedprakash2302/Cody --ref personal/main
+gh workflow run personal-build.yml --repo scouthr-ai/Cody --ref personal/main
 ```
 
 Wait for the build result and verify the release assets before claiming a release is available. The workflow produces Windows x64 for Devbox and WorkWSL, Windows ARM64 for Surface, and macOS ARM64 for the Apple Silicon Mac. Each Windows installer must embed its matching Linux architecture from the same build. Linux x64 and ARM64 AppImages and standalone Linux/macOS server archives are also published. Cody releases use nightly versions, SemVer tags, and the fork's GitHub update feed. Publish the merged Windows manifests and the macOS/Linux manifests with the installers and blockmaps. Old preview installations need one manual upgrade to acquire the feed. Windows builds are unsigned and macOS builds are not notarized.

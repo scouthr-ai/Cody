@@ -6,10 +6,10 @@ const test = NodeTest.test;
 const Assert = NodeAssert;
 
 const base = {
-  repository: "vedprakash2302/Cody",
+  repository: "scouthr-ai/Cody",
   tag: "v0.0.42-nightly.20260924.8",
   previousTag: "v0.0.42-nightly.20260923.7",
-  buildUrl: "https://github.com/vedprakash2302/Cody/actions/runs/1",
+  buildUrl: "https://github.com/scouthr-ai/Cody/actions/runs/1",
 };
 
 test("previous nightly is the newest release below the current one", () => {
@@ -46,15 +46,15 @@ test("lists upstream changes before Cody's so Cody's lead the in-app popover", (
       "- chore(mobile): bump app version to 1.3.1",
       "",
       "### Cody",
-      `- fix(server): OpenCode compaction keeps turns ([ccccccc](https://github.com/vedprakash2302/Cody/commit/${"c".repeat(40)}))`,
+      `- fix(server): OpenCode compaction keeps turns ([ccccccc](https://github.com/scouthr-ai/Cody/commit/${"c".repeat(40)}))`,
       "",
       "### Full changelog",
       "",
-      "https://github.com/vedprakash2302/Cody/compare/v0.0.42-nightly.20260923.7...v0.0.42-nightly.20260924.8",
+      "https://github.com/scouthr-ai/Cody/compare/v0.0.42-nightly.20260923.7...v0.0.42-nightly.20260924.8",
       "",
       "Windows builds are unsigned and macOS builds are not notarized. Older manual-install previews need one manual upgrade to reach the in-app updater.",
       "",
-      "Build: https://github.com/vedprakash2302/Cody/actions/runs/1",
+      "Build: https://github.com/scouthr-ai/Cody/actions/runs/1",
       "",
     ].join("\n"),
   );

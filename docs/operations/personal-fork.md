@@ -1,6 +1,6 @@
 # Personal fork maintenance
 
-`vedprakash2302/Cody` uses `personal/main` as its integration and default branch. The upstream repository is `pingdotgg/t3code`. Keep contribution branches based on upstream `main`, so each upstream PR contains only its own fix.
+`scouthr-ai/Cody` uses `personal/main` as its integration and default branch. The upstream repository is `pingdotgg/t3code`. Keep contribution branches based on upstream `main`, so each upstream PR contains only its own fix.
 
 Agents should follow [the personal-fork skill](../../.agents/skills/personal-fork/SKILL.md) for feature development, publishing, and manual upstream reconciliation. It covers deciding when upstream supersedes a personal fix, including overlaps that Git merges without a conflict.
 
@@ -52,7 +52,7 @@ When upstream incorporates a fix, merge upstream normally. Keep upstream's final
 Dispatch **Personal candidate build** on `personal/main`:
 
 ```sh
-gh workflow run personal-build.yml --repo vedprakash2302/Cody --ref personal/main
+gh workflow run personal-build.yml --repo scouthr-ai/Cody --ref personal/main
 ```
 
 The workflow checks the integrated fixes and publishes a prerelease after all platform jobs succeed. Choose the installer for the host:
@@ -65,7 +65,7 @@ The workflow checks the integrated fixes and publishes a prerelease after all pl
 
 It also builds Linux x64 and ARM64 AppImages and standalone Linux and macOS ARM64 server archives. Each Windows installer embeds the matching Linux archive from the same build. Checksums accompany the downloads.
 
-Versions use `-nightly.YYYYMMDD.RUN` and tags use `v<version>`. The workflow embeds the `vedprakash2302/Cody` GitHub feed and publishes updater manifests and blockmaps. Windows x64 and ARM64 manifests are merged before publication so the updater downloads the correct installer. Keep the desktop update channel set to Nightly to receive these prereleases.
+Versions use `-nightly.YYYYMMDD.RUN` and tags use `v<version>`. The workflow embeds the `scouthr-ai/Cody` GitHub feed and publishes updater manifests and blockmaps. Windows x64 and ARM64 manifests are merged before publication so the updater downloads the correct installer. Keep the desktop update channel set to Nightly to receive these prereleases.
 
 `scripts/cody-release-notes.mjs` writes each release body from the commits since the previous published Cody nightly, split into T3 Code changes (reachable from upstream `main`) and Cody's own commits. The in-app update popover reads that body, so Cody's commits are listed last, where the popover looks first. A release edited by hand keeps its edited text in the popover.
 

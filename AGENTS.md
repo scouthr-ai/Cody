@@ -2,7 +2,7 @@
 
 ## Personal fork workflow
 
-For feature branches, publishing contributions, integrating personal fixes, syncing upstream, or building releases in `vedprakash2302/Cody`, read `.agents/skills/personal-fork/SKILL.md`. Upstream is `pingdotgg/t3code`; the personal integration branch is `personal/main`. Prefer upstream's implementation when it fully covers a personal fix, after comparing behavior and regression tests. Keep contribution branches based on upstream `main`.
+For feature branches, publishing contributions, integrating personal fixes, syncing upstream, or building releases in `scouthr-ai/Cody`, read `.agents/skills/personal-fork/SKILL.md`. Upstream is `pingdotgg/t3code`; the personal integration branch is `personal/main`. Prefer upstream's implementation when it fully covers a personal fix, after comparing behavior and regression tests. Keep contribution branches based on upstream `main`.
 
 Before every Cody build or release, an agent must fetch current upstream `main` and reconcile it into `personal/main` by following the personal-fork skill. Do not move this pre-build merge into a release script or the build workflow, because conflicts and clean semantic overlaps need an agent to compare behavior, prefer upstream where it supersedes a personal fix, and run the personal regression checks before pushing and building. Ved wants every upstream merge to go through an agent, so there is no unattended merge workflow. The T3 scheduled task **Sync upstream and release Cody** syncs and releases at 04:00 UTC, and the desktop app installs updates only before 08:00 local time.
 

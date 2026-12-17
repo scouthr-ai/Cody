@@ -13,7 +13,7 @@ import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
 
 // Cody's updater follows the fork's releases, so the notes it shows live there too.
-const DEFAULT_DESKTOP_RELEASE_REPOSITORY = "vedprakash2302/Cody";
+const DEFAULT_DESKTOP_RELEASE_REPOSITORY = "scouthr-ai/Cody";
 const GITHUB_REPOSITORY_SEGMENT = /^[A-Za-z0-9._-]+$/u;
 
 function isValidRepositorySegment(value: string | undefined): value is string {
