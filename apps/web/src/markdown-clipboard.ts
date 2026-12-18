@@ -610,6 +610,19 @@ function serializeNode(node: Node, inTableCell: boolean, following: string): str
       }
       return protectVerbatim(wrapInlineCode(content));
     }
+    case "SUP":
+    case "SUB": {
+      const content = serializeChildren(element, inTableCell, following);
+      // User messages show raw HTML literally. Keep 10<sup>9</sup> distinct from 109
+      // without changing linked footnotes or other markup.
+      if (element.children.length || !/^[+−-]?\d+$/.test(content)) return content;
+      const [digits, plus, minus] =
+        element.tagName === "SUP" ? ["⁰¹²³⁴⁵⁶⁷⁸⁹", "⁺", "⁻"] : ["₀₁₂₃₄₅₆₇₈₉", "₊", "₋"];
+      return content
+        .replace("+", plus)
+        .replace(/[−-]/, minus)
+        .replace(/\d/g, (digit) => digits[Number(digit)]!);
+    }
     case "STRONG":
     case "B":
       return wrapInlineMarker(serializeChildren(element, inTableCell), "**");
@@ -956,6 +969,13 @@ function collectHtmlCellText(node: Node, parts: string[], preformatted: boolean)
     if (isSkippedElement(element, true) && !element.hasAttribute("data-markdown-copy")) continue;
     if (element.tagName === "INPUT") {
       parts.push(checkboxMarker(element));
+      continue;
+    }
+    if (element.hasAttribute("data-footnote-ref")) {
+      // Bracketed so a reference after a number ("12" + "1") does not copy as "121".
+      parts.push("[");
+      collectHtmlCellText(element, parts, preformatted);
+      parts.push("]");
       continue;
     }
     if (element.hasAttribute("data-markdown-math")) {
