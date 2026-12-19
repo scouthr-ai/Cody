@@ -68,6 +68,8 @@ describe("Cody's hooks into upstream files", () => {
         "originalDraft.worktreeBaseRef ?? originalDraft.branch",
         "...worktreeBaseContext(branch),",
         "worktreeBaseContext(resolvedBase)",
+        "draftWorktreeBase(originalDraft) !== null)",
+        "latestDraft ? draftWorktreeBase(latestDraft) : null",
       ],
     ],
     [

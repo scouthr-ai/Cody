@@ -49,7 +49,13 @@ const electronApp = vi.hoisted(() => ({
   userAgentFallback: "",
   preferredSystemLanguages: [] as string[],
 }));
-const defaultSession = vi.hoisted(() => ({ setUserAgent: vi.fn() }));
+const defaultSession = vi.hoisted(() => {
+  const setUserAgent = vi.fn<(userAgent: string) => void>();
+  return {
+    setUserAgent,
+    getUserAgent: () => setUserAgent.mock.lastCall?.[0] ?? electronApp.userAgentFallback,
+  };
+});
 
 vi.mock("electron", () => ({
   app: {
@@ -250,6 +256,24 @@ describe("BrowserSession", () => {
           ...BrowserSession.lowEntropyClientHints(process.versions.chrome ?? "", "win32"),
         },
       });
+      // Upstream's Google sign-in User-Agent fix rides in the same listener.
+      const googleSignIn = yield* Effect.promise(
+        () =>
+          new Promise((resolve) =>
+            listener(
+              {
+                id: 3,
+                url: "https://accounts.google.com/v3/signin/identifier",
+                resourceType: "xhr",
+                requestHeaders: { "User-Agent": "Chrome" },
+              },
+              resolve,
+            ),
+          ),
+      );
+      assert.deepStrictEqual(googleSignIn, {
+        requestHeaders: { "User-Agent": defaultSession.getUserAgent() },
+      });
       assert.deepStrictEqual(webRequests.get(incognito)?.mock.calls[0]?.[0], {
         urls: ["http://*/*", "https://*/*"],
       });
@@ -345,6 +369,18 @@ describe("BrowserSession", () => {
           },
         );
         assert.deepStrictEqual(response, {});
+        // Google's full sign-in flow rejects this browser after the email step; its lite flow does not.
+        listener(
+          {
+            url: "https://accounts.google.com/v3/signin/identifier",
+            resourceType: "xhr",
+            requestHeaders: { "User-Agent": chromeUserAgent },
+          },
+          (next: unknown) => {
+            response = next;
+          },
+        );
+        assert.deepStrictEqual(response, { requestHeaders: { "User-Agent": nativeUserAgent } });
       }
     }).pipe(Effect.provide(layer)),
   );

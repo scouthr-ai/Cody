@@ -68,6 +68,10 @@ const externalProtocolPromptUrl = (rawUrl: string | undefined): string | null =>
   }
 };
 
+// A Chrome User-Agent from a browser without Chrome's brands gets Google's full sign-in flow, which
+// rejects this browser as embedded after the email step. The Electron User-Agent gets the lite flow.
+const isGoogleSignInUrl = (url: string): boolean => url.startsWith("https://accounts.google.com/");
+
 const GREASE_CHARS = [" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_"];
 const GREASE_VERSIONS = ["8", "99", "24"];
 
@@ -115,6 +119,7 @@ const isPotentiallyTrustworthy = (rawUrl: string): boolean => {
 // Cody: one function so Windows sign-in can run it inside the session's only header listener.
 const previewRequestHeaders = (
   clientHints: Record<string, string>,
+  electronUserAgent: string,
   {
     url,
     resourceType,
@@ -124,12 +129,21 @@ const previewRequestHeaders = (
     readonly resourceType: string;
     readonly requestHeaders: Record<string, string>;
   },
-): Record<string, string> | undefined =>
-  (resourceType === "mainFrame" || resourceType === "subFrame") &&
-  !Object.keys(requestHeaders).some((name) => name.toLowerCase() === "sec-ch-ua") &&
-  isPotentiallyTrustworthy(url)
-    ? { ...requestHeaders, ...clientHints }
-    : undefined;
+): Record<string, string> | undefined => {
+  let next = requestHeaders;
+  if (
+    (resourceType === "mainFrame" || resourceType === "subFrame") &&
+    !Object.keys(requestHeaders).some((name) => name.toLowerCase() === "sec-ch-ua") &&
+    isPotentiallyTrustworthy(url)
+  ) {
+    next = { ...next, ...clientHints };
+  }
+  if (isGoogleSignInUrl(url)) {
+    const name = Object.keys(next).find((key) => key.toLowerCase() === "user-agent");
+    if (name !== undefined) next = { ...next, [name]: electronUserAgent };
+  }
+  return next === requestHeaders ? undefined : next;
+};
 
 const MAX_PROMPT_URL_LENGTH = 300;
 
@@ -754,8 +768,9 @@ ${{ url: truncateForPrompt(url) }}`),
           }
           const browserSession = session.fromPartition(partition);
           const clientHints = lowEntropyClientHints(process.versions.chrome, platform);
-          const rewriteRequestHeaders = (details: Parameters<typeof previewRequestHeaders>[1]) =>
-            previewRequestHeaders(clientHints, details);
+          const electronUserAgent = session.defaultSession.getUserAgent();
+          const rewriteRequestHeaders = (details: Parameters<typeof previewRequestHeaders>[2]) =>
+            previewRequestHeaders(clientHints, electronUserAgent, details);
           const ssoInstalled = installWindowsSso(
             browserSession,
             persistent,
