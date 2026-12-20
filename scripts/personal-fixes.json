@@ -25,6 +25,7 @@
   "packages/provider-opencode/src/server/status.test.ts",
   "packages/provider-opencode/src/server/driver.test.ts",
   "packages/provider-core/src/server/runtimeInstructions.test.ts",
+  "packages/provider-core/src/server/orchestrationInstructions.test.ts",
   "apps/server/src/orchestration-v2/ProjectionStore.test.ts",
   "packages/client-runtime/src/state/orchestrationV2Projection.test.ts",
   "packages/client-runtime/src/operations/commands.test.ts",

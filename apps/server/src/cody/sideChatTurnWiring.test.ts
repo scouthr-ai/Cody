@@ -287,7 +287,12 @@ const startTurn = (options: { readonly sideChat?: boolean } = {}) =>
     let projection = threadProjection(options);
     let sentText: string | undefined;
     const turnStartContext = () =>
-      Effect.sync(() => ({ ...projection, hasConversation: true, routableSubagents: [] }));
+      Effect.sync(() => ({
+        ...projection,
+        omittedCompletedRuns: false,
+        hasConversation: true,
+        routableSubagents: [],
+      }));
     const layer = ProviderTurnStart.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
