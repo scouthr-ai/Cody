@@ -89,9 +89,10 @@ function parseOpenCodeMessage(
     outputTokens: tokens(usage.output) + reasoningTokens,
     reasoningTokens,
   };
-  if (totalTokens(totals) === 0) return null;
   const id = fallback.id || text(message.id);
   const cost = message.cost;
+  const paid = typeof cost === "number" && Number.isFinite(cost) && cost > 0;
+  if (totalTokens(totals) === 0 && !paid) return null;
   const prefix = LITELLM_PREFIXES.get(providerId);
   const rateModel =
     prefix !== undefined && !model.includes("/")
@@ -111,10 +112,7 @@ function parseOpenCodeMessage(
     totals,
     // OpenCode records zero for unknown rates and paid subscriptions alike, so only its own
     // gateways' free models report zero; shared pricing estimates every other zero.
-    reportedCostUsd:
-      typeof cost === "number" && Number.isFinite(cost) && (cost > 0 || (free && cost === 0))
-        ? cost
-        : null,
+    reportedCostUsd: paid || (free && cost === 0) ? cost : null,
     speed: "standard",
     dedupeKey: id ? `opencode:${id}` : null,
   };
@@ -145,7 +143,7 @@ interface CachedRootScan {
 
 // Cody's row cache (usageCache.ts) already owns usage-opencode-cache-v1.json.
 const OPENCODE_CACHE_FILE_NAME = "usage-opencode-snapshots-v1.json";
-const OPENCODE_CACHE_VERSION = 3 as const;
+const OPENCODE_CACHE_VERSION = 4 as const;
 const OPENCODE_DB_NAME_PATTERN = /^opencode(?:-[a-zA-Z0-9_-]+)?\.db$/;
 const PERSIST_DEBOUNCE_MS = 2_000;
 
@@ -635,35 +633,34 @@ export const readOpenCodeUsage = Effect.fn("readOpenCodeUsage")(function* (
         type ListedRow = { readonly row_id: number; readonly created: unknown };
         // An empty window has no rowid to start from, so any later row in it is new.
         let maxRowId = incremental ? previous!.maxRowId! : Number.MIN_SAFE_INTEGER;
-        const fresh = incremental
-          ? yield* Effect.gen(function* () {
-              const recent = yield* sql.unsafe<ListedRow>(
-                `SELECT rowid AS row_id, time_created AS created FROM ${table} WHERE time_created >= ?`,
-                [recentSinceMs],
-              );
-              // Filtering only on rowid walks just the end of the table. A UNION with the time
-              // query, or a time filter here, makes SQLite read every message page.
-              const added = yield* sql.unsafe<ListedRow>(
-                `SELECT rowid AS row_id, time_created AS created FROM ${table} WHERE rowid > ?`,
-                [previous!.maxRowId!],
-              );
-              for (const row of added) maxRowId = Math.max(maxRowId, row.row_id);
-              const ids = new Set(recent.map((row) => row.row_id));
-              return [
-                ...recent,
-                ...added.filter(
-                  (row) =>
-                    !ids.has(row.row_id) &&
-                    typeof row.created === "number" &&
-                    row.created >= sinceMs,
-                ),
-              ];
-            })
-          : yield* sql.unsafe<ListedRow>(
-              `SELECT rowid AS row_id, ${timestamp} AS created FROM ${table}
+        let fresh: ReadonlyArray<ListedRow>;
+        if (incremental) {
+          const recent = yield* sql.unsafe<ListedRow>(
+            `SELECT rowid AS row_id, time_created AS created FROM ${table} WHERE time_created >= ?`,
+            [recentSinceMs],
+          );
+          // Filtering only on rowid walks just the end of the table. A UNION with the time
+          // query, or a time filter here, makes SQLite read every message page.
+          const added = yield* sql.unsafe<ListedRow>(
+            `SELECT rowid AS row_id, time_created AS created FROM ${table} WHERE rowid > ?`,
+            [previous!.maxRowId!],
+          );
+          for (const row of added) maxRowId = Math.max(maxRowId, row.row_id);
+          const ids = new Set(recent.map((row) => row.row_id));
+          fresh = [
+            ...recent,
+            ...added.filter(
+              (row) =>
+                !ids.has(row.row_id) && typeof row.created === "number" && row.created >= sinceMs,
+            ),
+          ];
+        } else {
+          fresh = yield* sql.unsafe<ListedRow>(
+            `SELECT rowid AS row_id, ${timestamp} AS created FROM ${table}
                ${timestamp === "NULL" ? "" : "WHERE time_created >= ?"}`,
-              timestamp === "NULL" ? [] : [sinceMs],
-            );
+            timestamp === "NULL" ? [] : [sinceMs],
+          );
+        }
         databaseRows += fresh.length;
         const listed: Array<ListedRow> = [...fresh];
         if (incremental) {

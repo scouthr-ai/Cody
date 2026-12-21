@@ -301,7 +301,11 @@ function AssistantMessageMeta({
       ) : null}
       <CodyAssistantActions message={message} projectedItem={projectedItem} />
       {!copyStreaming && message.text?.trim() && (
-        <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />
+        <ReadAloudButton
+          id={`${ctx.routeThreadKey}:${message.id}`}
+          text={message.text}
+          windowsDrivePaths={ctx.windowsDrivePaths}
+        />
       )}
       {!message.streaming && (
         <SharedTooltipTrigger
@@ -321,10 +325,10 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
   const { threadRef, onReplyToResponse } = ctx;
   if (!threadRef || !onReplyToResponse || !message.text.trim()) return null;
 
-  const reply = () => {
+  const reply = (ownerDocument: Document) => {
     // The meta row can sit below trailing tool rows, so the message may be virtualized away.
     const source = [
-      ...document.querySelectorAll<HTMLElement>("[data-assistant-citation-source]"),
+      ...ownerDocument.querySelectorAll<HTMLElement>("[data-assistant-citation-source]"),
     ].find(
       (element) =>
         element.dataset.assistantCitationSource === message.id &&
@@ -349,7 +353,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
           type="button"
           size="xs"
           variant="ghost-muted"
-          onClick={reply}
+          onClick={(event) => reply(event.currentTarget.ownerDocument)}
           aria-label={gt`Reply to this response`}
         />
       }

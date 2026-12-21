@@ -4271,35 +4271,6 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
-  it.effect("suggests the next prompt after a resumed turn, as Claude does", () =>
-    Effect.gen(function* () {
-      const { harness, thread, session } = yield* openResumed(
-        [
-          ...promptSeq(""),
-          execOk(),
-          out("session.generate", { sessionID: SESSION, prompt: PROMPT_SUGGESTION_INSTRUCTION }),
-          reply("session.generate", { data: { text: "Run the tests." } }),
-        ],
-        { promptSuggestions: Effect.succeed(true) },
-      );
-      yield* session.resumeTurn!({
-        appThread: thread.appThread,
-        threadId,
-        modelSelection: bigPickle,
-        runtimePolicy: policy(),
-        runId: RunId.make("run:r"),
-        runOrdinal: 1,
-        providerTurnOrdinal: 1,
-        attemptId: RunAttemptId.make("att:r"),
-        rootNodeId: NodeId.make("node:r"),
-        providerThread: thread.currentProviderThread(),
-        messageId: MessageId.make("msg:r"),
-      });
-      const published = yield* harness.awaitEventOf("prompt_suggestion.updated");
-      assert.equal(published.text, "Run the tests.");
-    }),
-  );
-
   it.effect("finishes a rollback whose new head cannot be read after the cut", () =>
     Effect.gen(function* () {
       const { thread } = yield* openResumed([

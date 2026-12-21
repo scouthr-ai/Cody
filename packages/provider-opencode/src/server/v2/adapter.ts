@@ -19,8 +19,6 @@ import * as Shell from "@opencode/schema/shell";
 import { Mcp } from "@opencode/schema/mcp";
 import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  isCompactionCommandMessage,
-  isDelegatedAppThread,
   isOrchestrationV2WorkActive,
   parseGoalCommand,
   type ChatAttachment,
@@ -99,6 +97,7 @@ import {
 } from "@t3tools/provider-core/server/notification";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
+  canSuggestPrompt,
   offerablePromptSuggestion,
   PROMPT_SUGGESTION_INSTRUCTION,
 } from "@t3tools/provider-core/server/promptSuggestion";
@@ -5101,15 +5100,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         startedAt,
         completedAt: null,
       };
-      const { message } = turnInput;
-      const suggestFor =
-        message.createdBy === "user" &&
-        message.scheduledTaskId === undefined &&
-        turnInput.restartContinuationOfRunId === undefined &&
-        !isDelegatedAppThread(turnInput.appThread) &&
-        !isCompactionCommandMessage({ role: "user", ...message })
-          ? turnInput
-          : undefined;
+      const suggestFor = canSuggestPrompt(turnInput) ? turnInput : undefined;
       const turn = makeTurn(turnInput, providerTurn, { scope: "", awaitingStart, suggestFor });
       if (streamFailure !== undefined) {
         return yield* new ProviderAdapter.ProviderAdapterEventStreamError({
