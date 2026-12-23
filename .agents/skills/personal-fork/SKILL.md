@@ -249,6 +249,9 @@ These come from earlier syncs. Each run starts in a fresh thread, so anything le
 - `sideChatTurnWiring.test.ts`'s `getTurnStartContext` mock returns `omittedCompletedRuns` since #60257 bounded run-history reads.
 - Upstream moved inline HTML pages into files (#61881). Cody's startup page title is in `apps/server/src/startup.raw.html` ("Starting Cody") and its heading stays in `httpResponseErrorGuard.ts`; the desktop recovery window (`startupRecovery.html`) takes its title from `DesktopStartupRecovery.ts`, which uses `input.appName`.
 - A `both` resolution in a test file can drop the `);` that closed the fork's test when Git counted it as shared context (`build-desktop-artifact.test.ts` did). Run `vp run check <file>` on every hand-resolved file before the personal checks.
+- Package `exports` are plain path strings since #62970, not `{ types, import }` objects. Cody's own entries (`./windowsSso` and `./codySideChats` in shared, `./server/OpenCodeUsageCache` in provider-opencode) use the same form; take upstream's file and re-add them.
+- The Linux .deb desktop entry runs a symlink at `<xdg>/<entry minus .desktop>/t3code` since #63491. Cody's lives in its own `com.vedpandey.cody` directory, so `DesktopPreReadyPlatform.test.ts` expects `/xdg/com.vedpandey.cody/t3code`. Managed policy files (#62725) add an `open-file` listener, which Cody's kept Clerk bridge test lists.
+- Since #62756 a machine that is not always on skips background update downloads. Cody's auto-install calls the explicit `updates.download`, so the Surface still downloads and installs before 8 AM; recheck if upstream moves that gate into `download`.
 
 If resolving the merge would require uncertain product decisions, or a capability can only be confirmed by hand, leave `personal/main` unchanged. Push the checked merge to a new `sync/<date>` branch instead of discarding it, and explain the conflict and the decision or test needed.
 
