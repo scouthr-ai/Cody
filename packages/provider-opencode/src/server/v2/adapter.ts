@@ -439,7 +439,13 @@ const mcpRules = (
   ].toSorted((left, right) => left.action.length - right.action.length),
 ];
 
+// Stored OpenCode code jobs also use the session permissions. Keep automation.list available.
+const nativeSchedulerDenials = ["create", "update", "pause", "resume", "delete"].map((tool) =>
+  rule(`automation_${tool}`, "deny"),
+);
+
 interface UserToolRules {
+  readonly denyNativeScheduler: boolean;
   /** Registered names of the thread's MCP servers. */
   readonly mcpServers: ReadonlyArray<string>;
   /** Registered names OpenCode may still hold that settings no longer give the thread. */
@@ -475,6 +481,7 @@ const sessionRules = (
   ...(policy.interactionMode === "plan" ? [rule("edit", "deny")] : []),
   ...paths,
   ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
+  ...(userTools.denyNativeScheduler ? nativeSchedulerDenials : []),
   // Skills the user switched off follow every allow, including saved grants.
   ...userTools.disabledSkills.map((name): Rule => ({
     action: "skill",
@@ -4605,6 +4612,9 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         policy.runtimeMode === "full-access" ? [] : thread.grants,
         appThreadId === null ? null : yield* mcpServerNameFor(appThreadId),
         {
+          // External servers never receive T3's scheduler. A temporary MCP failure on a managed
+          // server must not silently send a follow-up outside the thread.
+          denyNativeScheduler: appThreadId !== null && !connection.external,
           mcpServers,
           staleMcpServers: registered
             .map((mcp) => mcp.name)
