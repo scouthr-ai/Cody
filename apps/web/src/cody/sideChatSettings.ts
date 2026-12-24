@@ -1,9 +1,6 @@
-import {
-  DEFAULT_RUNTIME_MODE,
-  type ModelSelection,
-  type RuntimeMode,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { DEFAULT_RUNTIME_MODE, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { useComposerDraftStore } from "../composerDraftStore";
 import { readThreadShell } from "../state/entities";

@@ -1,20 +1,15 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  type AssistantCitation,
-  DEFAULT_RUNTIME_MODE,
-  EnvironmentId,
-  MessageId,
-  type OrchestrationV2Run,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { DEFAULT_RUNTIME_MODE } from "@t3tools/contracts/providerPolicy";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   formatComposerContextReference,
   threadContextRecord,
 } from "@t3tools/shared/composerContextReferences";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import type { ChatComposerHandle } from "../components/chat/ChatComposer";

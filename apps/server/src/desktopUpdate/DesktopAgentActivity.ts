@@ -1,9 +1,11 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto has no timingSafeEqual.
 import * as NodeCrypto from "node:crypto";
 
-import type { OrchestrationV2ThreadShellSnapshot } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";

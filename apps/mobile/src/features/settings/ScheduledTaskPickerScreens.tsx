@@ -4,7 +4,7 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
 import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
 import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
-import { trimAsciiWhitespace } from "@t3tools/contracts";
+import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
 import { refSearchMatcher, sanitizeNewRefName, worktreeBaseRef } from "@t3tools/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";

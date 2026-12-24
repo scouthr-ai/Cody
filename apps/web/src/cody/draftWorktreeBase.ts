@@ -1,4 +1,4 @@
-import type { VcsRef } from "@t3tools/contracts";
+import type { VcsRef } from "@t3tools/contracts/git";
 import { worktreeBaseRef } from "@t3tools/shared/git";
 
 import type { DraftSessionState } from "../composerDraftStore";

@@ -1,6 +1,9 @@
 import * as NodeSqlite from "node:sqlite";
 
-import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -73,10 +76,12 @@ class OpenCodeCredentialReadError extends Schema.TaggedError<OpenCodeCredentialR
   }
 }
 
+type StoredCredentialRow = { readonly value: unknown; readonly active: boolean };
+
 const readStoredCredential = <A>(
   databasePath: string,
   integrationId: "opencode" | "opencode-go" | "github-copilot",
-  select: (value: string) => A | undefined,
+  select: (row: StoredCredentialRow | undefined) => A,
 ) =>
   Effect.try({
     try: () => {
@@ -85,37 +90,43 @@ const readStoredCredential = <A>(
         database.exec("PRAGMA busy_timeout = 100");
         const row = database
           .prepare(
-            `SELECT value FROM credential
-             WHERE integration_id = ? AND active IS NOT 0
-             ORDER BY active DESC, time_created DESC, id DESC LIMIT 1`,
+            `SELECT value, active FROM credential
+             WHERE integration_id = ?
+             ORDER BY active IS NOT 0 DESC, active DESC, time_created DESC, id DESC LIMIT 1`,
           )
           .get(integrationId);
-        return typeof row?.value === "string" ? select(row.value) : undefined;
+        return select(row ? { value: row.value, active: row.active !== 0 } : undefined);
       } finally {
         database.close();
       }
     },
     catch: (cause) => new OpenCodeCredentialReadError({ databasePath, cause }),
-  }).pipe(Effect.orElseSucceed(() => undefined));
+  });
 
+// Returns "" for a row without a usable key, so callers can tell it from no row.
 const readStoredApiKey = (databasePath: string, integrationId: "opencode" | "opencode-go") =>
-  readStoredCredential(databasePath, integrationId, (value) => {
-    const stored = Option.getOrUndefined(decodeStoredKey(value));
+  readStoredCredential(databasePath, integrationId, (row) => {
+    if (!row) return undefined;
+    const stored =
+      row.active && typeof row.value === "string"
+        ? Option.getOrUndefined(decodeStoredKey(row.value))
+        : undefined;
     const server = stored?.metadata?.server;
     if (typeof server === "string") {
       const url = new URL(server);
       if (`${url.origin}${url.pathname.replace(/\/+$/, "")}` !== "https://opencode.ai/console")
-        return undefined;
+        return "";
     }
-    return stored?.key.trim();
-  });
+    return stored?.key.trim() ?? "";
+  }).pipe(Effect.orElseSucceed(() => ""));
 
 const readStoredCopilotAuth = (databasePath: string) =>
   readStoredCredential(
     databasePath,
     "github-copilot",
-    (value): typeof CopilotAuth.Type | undefined => {
-      const stored = Option.getOrUndefined(decodeStoredCopilotAuth(value));
+    (row): typeof CopilotAuth.Type | undefined => {
+      if (!row?.active || typeof row.value !== "string") return undefined;
+      const stored = Option.getOrUndefined(decodeStoredCopilotAuth(row.value));
       if (!stored) return undefined;
       const enterpriseUrl = stored.metadata?.enterpriseUrl;
       return {
@@ -124,7 +135,7 @@ const readStoredCopilotAuth = (databasePath: string) =>
         ...(enterpriseUrl ? { enterpriseUrl } : {}),
       };
     },
-  );
+  ).pipe(Effect.orElseSucceed(() => undefined));
 
 // Every field is optional in GitHub's own client types, so one odd snapshot
 // is skipped rather than failing the whole response.
@@ -355,13 +366,15 @@ export const readOpenCodeUsageLimits = Effect.fn("readOpenCodeUsageLimits")(func
     const databaseFile = env.OPENCODE_DB ?? "opencode.db";
     const databasePath = path.resolve(dataHome, "opencode", databaseFile);
     const readsDatabase = !env.OPENCODE_AUTH_CONTENT && databaseFile !== ":memory:";
-    const storedKeys = readsDatabase
-      ? [
-          yield* readStoredApiKey(databasePath, "opencode"),
-          // OpenCode 2 imports auth.json once, so a replaced Go key only exists here.
-          yield* readStoredApiKey(databasePath, "opencode-go"),
-        ]
-      : [];
+    const consoleKey = readsDatabase ? yield* readStoredApiKey(databasePath, "opencode") : "";
+    // OpenCode 2 imports auth.json once, so a replaced Go key only exists here.
+    const storedGoKey = readsDatabase ? yield* readStoredApiKey(databasePath, "opencode-go") : "";
+    // OpenCode 2 connects Go through Console when the environment key has Go, which
+    // puts that key ahead of a stored Go key. Any Console row, even an inactive or
+    // rejected one, stops OpenCode from using the environment key there.
+    const environmentKey =
+      storedGoKey && consoleKey === undefined ? env.OPENCODE_API_KEY?.trim() : undefined;
+    const storedKeys = [consoleKey, environmentKey, storedGoKey];
     const goKeys = [
       ...new Set([...storedKeys, goKey].filter((key): key is string => Boolean(key))),
     ];

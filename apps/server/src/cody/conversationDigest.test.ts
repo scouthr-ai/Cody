@@ -1,4 +1,5 @@
-import { RunId, ThreadId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import { type DigestTurn, renderDigest, turnActivity } from "./conversationDigest.ts";

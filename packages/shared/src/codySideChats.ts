@@ -1,14 +1,14 @@
 import type {
   ComposerContextRecord,
-  MessageId,
   OrchestrationMessageContext,
+  ThreadContextRecord,
+} from "@t3tools/contracts/composerContext";
+import type { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2ProviderTurn,
   OrchestrationV2Run,
-  RunId,
-  ThreadContextRecord,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import { collectComposerContextReferences } from "./composerContextReferences.ts";

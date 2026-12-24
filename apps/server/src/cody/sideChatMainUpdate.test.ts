@@ -1,4 +1,4 @@
-import { type CheckpointId, type MessageId, RunId, ThreadId } from "@t3tools/contracts";
+import { type CheckpointId, type MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { renderMainUpdate } from "./sideChatMainUpdate.ts";

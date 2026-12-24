@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
-import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type ScopedThreadRef } from "@t3tools/contracts";
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@t3tools/contracts/assistantCitations";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { MessageSquareShareIcon, MessagesSquareIcon } from "lucide-react";
 import { use, useState } from "react";
 

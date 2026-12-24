@@ -1,4 +1,5 @@
-import { DEFAULT_RUNTIME_MODE, type ScopedThreadRef } from "@t3tools/contracts";
+import { DEFAULT_RUNTIME_MODE } from "@t3tools/contracts/providerPolicy";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { useSideChat } from "../components/chat/useSideChat";
 import { toastManager } from "../components/ui/toast";

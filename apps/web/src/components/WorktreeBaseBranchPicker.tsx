@@ -1,6 +1,6 @@
-import { trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts";
+import { trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { worktreeBaseRef, worktreeBaseLabel } from "@t3tools/shared/git";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages, plural, part } from "gt-react";
 import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";

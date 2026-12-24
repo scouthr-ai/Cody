@@ -4,9 +4,8 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-  MessageId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { carriedThroughRunId, newerFinishedRuns } from "@t3tools/shared/codySideChats";
 import * as Effect from "effect/Effect";
 

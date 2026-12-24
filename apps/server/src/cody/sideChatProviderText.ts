@@ -1,9 +1,9 @@
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2ConversationMessage,
-  ThreadContextRecord,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { linkedThreadChip, linkedThreadChips } from "@t3tools/shared/codySideChats";
 import {

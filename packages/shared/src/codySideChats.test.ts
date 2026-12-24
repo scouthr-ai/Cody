@@ -1,13 +1,13 @@
 import {
   EnvironmentId,
   MessageId,
-  type OrchestrationV2Run,
-  ProviderDriverKind,
   RunAttemptId,
   RunId,
-  type ThreadContextRecord,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

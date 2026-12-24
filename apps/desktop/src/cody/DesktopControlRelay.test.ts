@@ -1,5 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { DesktopTelemetryControlMessage, DesktopUpdateStatusReport } from "@t3tools/contracts";
+import type {
+  DesktopTelemetryControlMessage,
+  DesktopUpdateStatusReport,
+} from "@t3tools/contracts/resourceTelemetry";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -10,7 +13,7 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Sink from "effect/Sink";
 import * as TestClock from "effect/testing/TestClock";
 import * as NetService from "@t3tools/shared/Net";
