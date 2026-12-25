@@ -29,10 +29,11 @@ model.
 - **DPoP binding.** Browser cookies, bearer tokens, and DPoP tokens share the scoped session model.
   DPoP binds tokens to a client proof key; an invalid proof must fail rather than fall back to
   bearer auth. Plain paired DPoP sessions renew in place so live sockets and Sharing & access rows
-  stay stable; T3 Connect, CLI, and desktop sessions never self-renew so revoking/unlinking cuts
-  them off. In Cody, other bearer sessions (directly paired apps that could not use DPoP, MCP
-  clients) also renew: each verified use moves the row's expiry to the token's signed lifetime
-  from now. Cookie sessions keep fixed expiries.
+  stay stable; T3 Connect and CLI sessions never self-renew so revoking/unlinking cuts them off.
+  The desktop app holds the host's local bootstrap secret and replaces an expiring or revoked local
+  session automatically. In Cody, other bearer sessions (directly paired apps that could not use
+  DPoP, MCP clients) also renew: each verified use moves the row's expiry to the token's signed
+  lifetime from now. Cookie sessions keep fixed expiries.
 - **WebSocket tickets and per-RPC authorization.** Bearer and DPoP clients mint short-lived tickets
   over authenticated HTTP so long-lived tokens never appear in socket URLs. DPoP RPC tickets stay
   proof-key bound at upgrade. A successful handshake grants no extra authority: every RPC declares
