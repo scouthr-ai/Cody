@@ -21,6 +21,8 @@ describe("Cody's hooks into upstream files", () => {
         "onAskInSideChat && !onCite ?",
       ],
     ],
+    // The toolbar passes Cody's Ask in side chat to the menu as children.
+    ["../components/chat/AssistantSelectionMenu.tsx", ["children?: ReactNode", "{children}"]],
     ["../components/chat/TimelineAssistantRows.tsx", ["<CodyAssistantActions"]],
     [
       "../components/chat/ThreadRelationshipsControl.tsx",
