@@ -49,7 +49,14 @@ describe("Cody's hooks into upstream files", () => {
       "../components/CommandPalette.tsx",
       ["useCodySideChatPaletteItems(activeThread)", "actionItems.push(...codySideChatItems)"],
     ],
-    ["../components/ChatView.tsx", ['"thread.sideChat": ({ event }) =>']],
+    [
+      "../components/ChatView.tsx",
+      [
+        '"thread.sideChat": ({ event }) =>',
+        // Fast worktree checkout prepares the base Cody's picker chose, which Send uses.
+        "resolveWorktreeBaseBranch(activeThreadBranch, selectedWorktreeBaseRef),",
+      ],
+    ],
     [
       "../components/settings/ScheduledTasksSettings.tsx",
       ['from "../../cody/useThreadFamily"', "useThreadFamily(environmentId, task.threadId)"],

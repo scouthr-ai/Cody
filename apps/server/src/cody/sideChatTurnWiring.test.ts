@@ -281,9 +281,35 @@ const providerSession = {
   lastError: null,
 } as const;
 
-const startTurn = (options: { readonly sideChat?: boolean } = {}) =>
+/** Moves the side chat message into a steer queued for the run's first prompt. */
+function withQueuedSteer(projection: OrchestrationV2ThreadProjection) {
+  const steerMessageId = MessageId.make("wiring-steer");
+  const message = projection.messages[0]!;
+  const run = projection.runs[1]!;
+  const queued = {
+    ...run,
+    id: RunId.make("wiring-run-steer"),
+    ordinal: 3,
+    status: "queued",
+    userMessageId: steerMessageId,
+    activeAttemptId: null,
+    steerWhenReadyRunId: run.id,
+  } as unknown as OrchestrationV2ThreadProjection["runs"][number];
+  const steer = { ...message, id: steerMessageId, runId: queued.id };
+  return {
+    projection: {
+      ...projection,
+      messages: [{ ...message, text: "go", context: { version: 1 as const, records: [] } }],
+    },
+    queued,
+    steer,
+  };
+}
+
+const startTurn = (options: { readonly sideChat?: boolean; readonly queuedSteer?: boolean } = {}) =>
   Effect.gen(function* () {
-    let projection = threadProjection(options);
+    const prepared = options.queuedSteer ? withQueuedSteer(threadProjection(options)) : undefined;
+    let projection = prepared?.projection ?? threadProjection(options);
     let sentText: string | undefined;
     const turnStartContext = () =>
       Effect.sync(() => ({
@@ -317,7 +343,12 @@ const startTurn = (options: { readonly sideChat?: boolean } = {}) =>
             getById: () => Effect.succeedSome({ workspaceRoot: "/tmp/side-chat-wiring" } as never),
           }),
           Layer.mock(ProjectionStore.ProjectionStoreV2)({
-            getThreadRecords: recordsFor(() => projection),
+            getThreadRecords: (threadId, _fields, filter) =>
+              prepared && filter?.runStatuses?.includes("queued")
+                ? Effect.succeed({ thread: projection.thread, runs: [prepared.queued] } as never)
+                : recordsFor(() => projection)(threadId),
+            getMessagesById: () =>
+              Effect.succeed(new Map(prepared ? [[prepared.steer.id, prepared.steer]] : [])),
             getThreadShell,
             getTurnStartContext: turnStartContext,
             getRuntimeRecoveryProjection: turnStartContext,
@@ -379,6 +410,14 @@ describe("upstream turn services carry side chat context", () => {
     Effect.gen(function* () {
       const text = yield* startTurn({ sideChat: true });
       assert.isTrue(text?.startsWith(SIDE_CHAT_RULES));
+    }),
+  );
+
+  it.effect("a steer joined to a thread turn's first prompt carries an attached side chat", () =>
+    Effect.gen(function* () {
+      const text = yield* startTurn({ queuedSteer: true });
+      assert.isTrue(text?.startsWith("go\n\n"));
+      assertCarriesSideChat(text);
     }),
   );
 

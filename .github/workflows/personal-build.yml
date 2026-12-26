@@ -60,11 +60,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          release_metadata="$(node scripts/resolve-nightly-release.ts \
-            --date "$(date -u +%Y%m%d)" \
-            --run-number "$GITHUB_RUN_NUMBER" \
-            --sha "$GITHUB_SHA")"
-          version="$(printf '%s\n' "$release_metadata" | sed -n 's/^version=//p')"
+          version="$(node -e '
+            const { prereleaseVersion } = require("./.github/scripts/release-version.cjs");
+            const release = prereleaseVersion({
+              channel: "nightly",
+              desktopVersion: require("./apps/desktop/package.json").version,
+              date: new Date(),
+              runNumber: Number(process.env.GITHUB_RUN_NUMBER),
+              sha: process.env.GITHUB_SHA,
+            });
+            process.stdout.write(release.version);
+          ')"
+          test -n "$version"
           node scripts/update-release-package-versions.ts "$version"
           cp .env.example .env
           set -a
