@@ -458,7 +458,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          unzip -qoDD "$RUNNER_TEMP/js-bundle.zip" -d apps
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            # Cody packages Windows on Windows, where Git Bash has no unzip. Windows' own
+            # bsdtar reads zip files; -m drops stored times like unzip's -DD.
+            /c/Windows/System32/tar.exe -xmf "$RUNNER_TEMP/js-bundle.zip" -C apps
+          else
+            unzip -qoDD "$RUNNER_TEMP/js-bundle.zip" -d apps
+          fi
           find apps/server/dist apps/desktop/dist-electron -type f -exec chmod a-x {} +
 
       # After the bundle, which waits for this artifact. Loading it earlier could miss it.
