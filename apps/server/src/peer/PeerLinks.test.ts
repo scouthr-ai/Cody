@@ -1,6 +1,7 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type * as Undici from "undici";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -12,6 +13,8 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tool from "effect/ai/Tool";
@@ -21,8 +24,10 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { loadUndici } from "../outboundHttp.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
@@ -82,8 +87,10 @@ const serveB = (descriptor: ExecutionEnvironmentDescriptor) =>
 const makeA = (
   descriptor: ExecutionEnvironmentDescriptor,
   secrets?: typeof ServerSecretStore.layer,
+  httpClient?: Layer.Layer<HttpClient.HttpClient>,
+  spawner?: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>,
 ) =>
-  layerLinkingEnvironment(descriptor, secrets).pipe(
+  layerLinkingEnvironment(descriptor, secrets, undefined, undefined, httpClient, spawner).pipe(
     Layer.build,
     Effect.map((context) => ({
       links: Context.get(context, PeerLinks.PeerLinks),
@@ -92,6 +99,53 @@ const makeA = (
       settings: Context.get(context, ServerSettings.ServerSettingsService),
     })),
   );
+
+/**
+ * Routes TCP connections for `host` to 127.0.0.1 while keeping the original Host header.
+ * `beforeRequest` runs before each request there, with its path.
+ */
+const layerRouteHostToLoopback = (
+  host: string,
+  beforeRequest: (path: string) => Effect.Effect<void>,
+) =>
+  Layer.effect(
+    HttpClient.HttpClient,
+    Effect.gen(function* () {
+      const undici = loadUndici();
+      const connect = undici.buildConnector({});
+      const dispatcher = yield* Effect.acquireRelease(
+        Effect.sync(
+          () =>
+            new undici.Agent({
+              allowH2: false,
+              connect: (options, callback) =>
+                connect(
+                  {
+                    ...options,
+                    hostname: options.hostname === host ? "127.0.0.1" : options.hostname,
+                  },
+                  callback,
+                ),
+            }),
+        ),
+        (agent) => Effect.promise(() => agent.destroy()),
+      );
+      const routedFetch = ((input, init) =>
+        undici.fetch(
+          input as Undici.RequestInfo,
+          { ...init, dispatcher } as Undici.RequestInit,
+        )) as typeof globalThis.fetch;
+      const base = yield* HttpClient.HttpClient;
+      return HttpClient.transform(base, (effect, request) => {
+        const url = new URL(request.url);
+        return Effect.provideService(
+          url.hostname === host ? Effect.andThen(beforeRequest(url.pathname), effect) : effect,
+          FetchHttpClient.Fetch,
+          routedFetch,
+        );
+      });
+    }),
+  ).pipe(Layer.provide(FetchHttpClient.layer));
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
 const box = descriptorOf("environment-box", "Box");
@@ -545,18 +599,65 @@ it.effect("tells the agent to link again once the peer revokes the link or it ex
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it("sends plain http only over loopback or Tailscale, including a listed peer's IPv4 address", () => {
-  const peers = new Set(["100.94.177.122"]);
-  expect(PeerLinks.plainHttpStaysEncrypted("127.0.0.1", peers)).toBe(true);
-  expect(PeerLinks.plainHttpStaysEncrypted("box.tail30643b.ts.net", peers)).toBe(true);
-  expect(PeerLinks.plainHttpStaysEncrypted("[fd7a:115c:a1e0::1]", peers)).toBe(true);
-  expect(PeerLinks.plainHttpStaysEncrypted("100.94.177.122", peers)).toBe(true);
-  expect(PeerLinks.plainHttpStaysEncrypted("100.94.177.123", peers)).toBe(false);
-  expect(PeerLinks.plainHttpStaysEncrypted("192.168.1.20", peers)).toBe(false);
-});
+it.effect("links to a tailnet peer's Tailscale IPv4 address, and counts it as encrypted", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveB(box);
+      const port = new URL(b.url).port;
+      const tailnet = `http://100.94.177.122:${port}`;
+      const status = new TextEncoder().encode(
+        JSON.stringify({ Peer: { box: { TailscaleIPs: ["100.94.177.122"] } } }),
+      );
+      const a = yield* makeA(
+        laptop,
+        undefined,
+        layerRouteHostToLoopback("100.94.177.122", () => Effect.void),
+        Layer.succeed(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() =>
+            Effect.succeed(
+              ChildProcessSpawner.makeHandle({
+                pid: ChildProcessSpawner.ProcessId(1),
+                exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+                exitStatus: Effect.succeed({
+                  _tag: "Exited",
+                  code: ChildProcessSpawner.ExitCode(0),
+                }),
+                isRunning: Effect.succeed(false),
+                kill: () => Effect.void,
+                unref: Effect.succeed(Effect.void),
+                stdin: Sink.drain,
+                stdout: Stream.make(status),
+                stderr: Stream.empty,
+                all: Stream.empty,
+                getInputFd: () => Sink.drain,
+                getOutputFd: () => Stream.empty,
+              }),
+            ),
+          ),
+        ),
+      );
+      const link = (url: string, alternateUrls: ReadonlyArray<string> = []) =>
+        b.auth
+          .issuePairingCredential()
+          .pipe(
+            Effect.flatMap(({ credential }) =>
+              a.links.link({ url, alternateUrls, pairingCode: credential, access: "auto" }),
+            ),
+          );
+
+      expect((yield* link("http://100.94.177.123:3773").pipe(Effect.flip)).message).toContain(
+        "plain http",
+      );
+      expect((yield* link(tailnet, ["http://192.168.1.20:3773"])).urls).toEqual([tailnet]);
+      yield* probe(a);
+      expect((yield* Ref.get(b.bearers)).length).toBeGreaterThan(0);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
 
 it.effect(
-  "refuses to link itself, plain http off this machine and the tailnet, or a peer that cannot hold a linked agent to its limits",
+  "refuses to link itself, plain http that could leave the private network, or a peer that cannot hold a linked agent to its limits",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -576,33 +677,37 @@ it.effect(
           .pipe(Effect.flip);
         expect(unfenced.reason).toBe("incompatible");
 
-        // Plain http to a LAN address would carry the code and token in clear.
-        const lan = yield* a.links
+        // Plain http to a public address would carry the code and token in clear.
+        const exposed = yield* a.links
           .link({
-            url: "http://192.168.1.20:3773",
+            url: "http://203.0.113.7:3773",
             pairingCode: pairing.credential,
             access: "auto",
           })
           .pipe(Effect.flip);
-        expect(lan.message).toContain("plain http");
-        const lanAlternate = yield* a.links
+        expect(exposed.message).toContain("plain http");
+        const exposedAlternate = yield* a.links
           .link({
             url: b.url,
-            alternateUrls: ["http://192.168.1.20:3773"],
+            alternateUrls: ["http://203.0.113.7:3773"],
             pairingCode: pairing.credential,
             access: "auto",
           })
           .pipe(Effect.flip);
-        expect(lanAlternate.message).toContain("plain http");
-        // A carrier-grade NAT address is not a tailnet peer of this machine.
-        const sharedSpace = yield* a.links
-          .link({
-            url: "http://100.64.0.1:3773",
-            pairingCode: pairing.credential,
-            access: "auto",
-          })
-          .pipe(Effect.flip);
-        expect(sharedSpace.message).toContain("plain http");
+        expect(exposedAlternate.message).toContain("plain http");
+        // A name can resolve to a public address; CGNAT, link-local and
+        // IPv4-mapped IPv6 are not private LAN IPv4 literals.
+        for (const url of [
+          "http://box.local:3773",
+          "http://100.100.1.2:3773",
+          "http://169.254.169.254:3773",
+          "http://[::ffff:192.168.1.20]:3773",
+        ]) {
+          const refused = yield* a.links
+            .link({ url, pairingCode: pairing.credential, access: "auto" })
+            .pipe(Effect.flip);
+          expect(refused.message).toContain("plain http");
+        }
 
         yield* Ref.set(b.descriptor, laptop);
         const self = yield* a.links
@@ -611,6 +716,173 @@ it.effect(
         expect(self.reason).toBe("self");
         // Neither attempt spent the pairing code on a session.
         expect(yield* linkedSessions(b)).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "links over plain http on a private network, but never downgrades an encrypted route or link onto it",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const b = yield* serveB(box);
+        const asleepEncrypted = yield* serveApart(box);
+        const port = new URL(b.url).port;
+        const lan = `http://192.168.1.20:${port}`;
+        const lanRequests = yield* Ref.make(0);
+        const tokenAsked = yield* Queue.unbounded<void>();
+        const tokenGate = yield* Ref.make(Effect.void);
+        const a = yield* makeA(
+          laptop,
+          undefined,
+          layerRouteHostToLoopback("192.168.1.20", (path) =>
+            Effect.gen(function* () {
+              yield* Ref.update(lanRequests, (count) => count + 1);
+              if (path !== "/oauth/mcp/token") return;
+              yield* Queue.offer(tokenAsked, undefined);
+              yield* yield* Ref.get(tokenGate);
+            }),
+          ),
+        );
+
+        // Duplicate spellings deduplicate before probing, and own-loopback
+        // alternates are never kept alongside a remote LAN address.
+        yield* Ref.set(b.probes, 0);
+        const linked = yield* a.links.link({
+          url: lan,
+          alternateUrls: [`${lan}/`, `http://localhost:${port}`],
+          pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+          access: "auto",
+        });
+        expect(linked.urls).toEqual([lan]);
+        expect(yield* Ref.get(b.probes)).toBe(1);
+        yield* probe(a);
+        expect((yield* Ref.get(b.bearers)).length).toBeGreaterThan(0);
+
+        // If an encrypted address is offered and unreachable, never silently fall
+        // back to plain http or send the fresh pairing code there.
+        const sessionsBeforeFallback = (yield* linkedSessions(b)).length;
+        yield* Ref.set(b.probes, 0);
+        yield* Ref.set(asleepEncrypted.asleep, true);
+        const fallbackAttempt = yield* a.links
+          .link({
+            url: asleepEncrypted.url,
+            alternateUrls: [lan],
+            pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+            access: "auto",
+            expectedEnvironmentId: box.environmentId,
+          })
+          .pipe(Effect.flip, Effect.forkScoped);
+        yield* Queue.take(asleepEncrypted.unanswered);
+        yield* TestClock.adjust(Duration.seconds(3));
+        const refusedFallback = yield* Fiber.join(fallbackAttempt);
+        expect(refusedFallback.reason).toBe("unreachable");
+        expect(refusedFallback.message).toContain("Refused to fall back to plain http");
+        expect(yield* Ref.get(b.probes)).toBe(0);
+        expect((yield* linkedSessions(b)).length).toBe(sessionsBeforeFallback);
+
+        // Upgrading a LAN link when an encrypted address answers drops the LAN route,
+        // and ends the old session without sending its token there again.
+        yield* Ref.set(lanRequests, 0);
+        const upgraded = yield* a.links.link({
+          url: lan,
+          alternateUrls: [b.url],
+          pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+          access: "auto",
+          expectedEnvironmentId: box.environmentId,
+        });
+        expect(upgraded.urls).toEqual([b.url]);
+        expect(yield* Ref.get(lanRequests)).toBe(0);
+        expect((yield* linkedSessions(b)).length).toBe(1);
+        expect((yield* a.links.resolve(box.environmentId)).url).toBe(b.url);
+
+        // Renewing an encrypted link over plain http is refused even when
+        // expectedEnvironmentId is supplied or the link has expired, leaving
+        // the stored encrypted link intact until forgotten.
+        const sessionsBeforeDowngrade = (yield* linkedSessions(b)).length;
+        const refusedDowngrade = yield* a.links
+          .link({
+            url: lan,
+            pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+            access: "auto",
+            expectedEnvironmentId: box.environmentId,
+          })
+          .pipe(Effect.flip);
+        expect(refusedDowngrade.reason).toBe("pairing_rejected");
+        expect(refusedDowngrade.message).toContain("already linked over an encrypted address");
+        expect((yield* linkedSessions(b)).length).toBe(sessionsBeforeDowngrade);
+        expect(Option.getOrUndefined(yield* a.links.get(box.environmentId))?.urls).toEqual([b.url]);
+
+        yield* TestClock.adjust(Duration.days(31));
+        const refusedExpiredDowngrade = yield* a.links
+          .link({
+            url: lan,
+            pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+            access: "auto",
+            expectedEnvironmentId: box.environmentId,
+          })
+          .pipe(Effect.flip);
+        expect(refusedExpiredDowngrade.reason).toBe("pairing_rejected");
+        expect(refusedExpiredDowngrade.message).toContain(
+          "already linked over an encrypted address",
+        );
+        expect(yield* linkedSessions(b)).toEqual([]);
+        expect(Option.getOrUndefined(yield* a.links.get(box.environmentId))?.urls).toEqual([b.url]);
+
+        // Typed encrypted primary drops a LAN alternate and keeps a local tunnel.
+        const encryptedPrimary = yield* a.links.link({
+          url: b.url,
+          alternateUrls: [lan, `http://localhost:${port}`],
+          pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+          access: "auto",
+        });
+        expect(encryptedPrimary.urls).toEqual([b.url, `http://localhost:${port}`]);
+
+        // Renewing ends the old session without offering its token to an alternate.
+        yield* Ref.set(asleepEncrypted.probes, 0);
+        yield* a.links.link({
+          url: b.url,
+          alternateUrls: [asleepEncrypted.url],
+          pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+          access: "auto",
+        });
+        expect(yield* Ref.get(asleepEncrypted.probes)).toBe(0);
+        expect((yield* linkedSessions(b)).length).toBe(1);
+
+        // An encrypted alternate is used even when the LAN address typed first is offline.
+        yield* a.links.unlink(box.environmentId);
+        const typed = yield* a.links.link({
+          url: "http://192.168.1.99:3773",
+          alternateUrls: [b.url],
+          pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+          access: "auto",
+        });
+        expect(typed.urls).toEqual([b.url]);
+
+        // An encrypted link that lands while a LAN one is signing in is not replaced by it.
+        yield* a.links.unlink(box.environmentId);
+        yield* Queue.clear(tokenAsked);
+        const release = yield* Deferred.make<void>();
+        yield* Ref.set(tokenGate, Deferred.await(release));
+        const racing = yield* a.links
+          .link({
+            url: lan,
+            pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+            access: "auto",
+          })
+          .pipe(Effect.flip, Effect.forkScoped);
+        yield* Queue.take(tokenAsked);
+        yield* a.links.link({
+          url: b.url,
+          pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+          access: "auto",
+        });
+        yield* Ref.set(lanRequests, 0);
+        yield* Deferred.succeed(release, undefined);
+        expect((yield* Fiber.join(racing)).message).toContain("did not replace it");
+        expect(yield* Ref.get(lanRequests)).toBe(0);
+        expect(Option.getOrUndefined(yield* a.links.get(box.environmentId))?.urls).toEqual([b.url]);
+        expect((yield* linkedSessions(b)).length).toBe(1);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
