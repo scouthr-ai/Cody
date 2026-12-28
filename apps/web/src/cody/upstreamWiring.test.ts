@@ -89,6 +89,11 @@ describe("Cody's hooks into upstream files", () => {
       "../../../mobile/src/features/threads/new-task-flow-provider.tsx",
       ["workspaceSelection: { ...workspaceSelection, branch: null, worktreeBaseRef: null },"],
     ],
+    // Cody's builds have none of upstream's signing credentials, which nightlies require.
+    [
+      "../../../../.github/workflows/release-desktop.yml",
+      ["inputs.desktop_update_repository != 'scouthr-ai/Cody' &&"],
+    ],
   ] as const)("%s keeps Cody's lines", (path, lines) => {
     const text = source(path);
     for (const line of lines) expect(text).toContain(line);

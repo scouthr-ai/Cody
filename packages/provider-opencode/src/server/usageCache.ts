@@ -17,6 +17,8 @@ export interface OpenCodeCachedRow {
   /** OpenCode 2's position in its session; `undefined` when a cache from before it was saved. */
   readonly seq?: unknown;
   readonly record: UsageRecord | null;
+  /** An OpenCode 1 reply older than its own session: a fork copied it from another session. */
+  readonly forkCopy?: boolean;
 }
 
 /** Parsed rows by `${databasePath}\0${table}`, then rowid, so unchanged rows are not read again. */
@@ -58,6 +60,7 @@ type SerializedRow = readonly [
   created: number | null,
   record: SerializedRecord | null,
   seq?: number | null,
+  forkCopy?: 1,
 ];
 
 const isFiniteNumber = (value: unknown): value is number =>
@@ -111,10 +114,13 @@ function* encodeOpenCodeRowCache(cache: OpenCodeRowCache): Generator<string> {
       // Markers SQLite returns as other types cannot be compared after a round trip.
       if (!isMarker(row.updated) || !isMarker(row.size) || !isMarker(row.created)) continue;
       const record = row.record === null ? null : encodeRecord(row.record);
+      const seq = isMarker(row.seq) ? row.seq : undefined;
       chunk.push(
-        isMarker(row.seq)
-          ? [rowId, row.updated, row.size, row.created, record, row.seq]
-          : [rowId, row.updated, row.size, row.created, record],
+        row.forkCopy
+          ? [rowId, row.updated, row.size, row.created, record, seq ?? null, 1]
+          : seq === undefined
+            ? [rowId, row.updated, row.size, row.created, record]
+            : [rowId, row.updated, row.size, row.created, record, seq],
       );
       if (chunk.length === ROWS_PER_CHUNK) yield flush();
     }
@@ -210,7 +216,7 @@ function decodeOpenCodeRowCache(document: unknown): OpenCodeRowCache {
     const rows = new Map<number, OpenCodeCachedRow>();
     for (const value of table.rows) {
       if (!Array.isArray(value)) break;
-      const [rowId, updated, size, created, encoded, seq]: readonly unknown[] = value;
+      const [rowId, updated, size, created, encoded, seq, forkCopy]: readonly unknown[] = value;
       const record = encoded === null ? null : decodeRecord(encoded);
       if (
         !Number.isSafeInteger(rowId) ||
@@ -228,6 +234,7 @@ function decodeOpenCodeRowCache(document: unknown): OpenCodeRowCache {
         created,
         record,
         ...(value.length > 5 ? { seq } : {}),
+        ...(forkCopy === 1 ? { forkCopy: true } : {}),
       });
     }
     if (rows.size !== table.rows.length) continue;
