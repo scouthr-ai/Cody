@@ -18,6 +18,7 @@ import {
   createEnvironmentThreadStateAtoms,
   startIdleThreadPageSaver,
   createOlderSettledThreadAtoms,
+  createProjectHasThreadsAtom,
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
   resolveListedAncestorThreadRef,
@@ -145,6 +146,10 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   threadFamilyAtom: threadFamilies.familyAtom,
   hiddenThreadTagsAtom: () => NO_HIDDEN_TAGS,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
+});
+export const projectHasThreadsAtom = createProjectHasThreadsAtom({
+  threadRefsByProject: environmentThreadShells.environmentThreadRefsByProjectAtom,
+  olderSettled: olderSettledThreads.olderSettledAtom,
 });
 
 // Kept outside the atom, so a rebuild of it does not look like a return to the steady rows.
@@ -383,6 +388,11 @@ const BUSY_THREAD_STATUSES: ReadonlySet<string> = new Set([
   "waiting",
 ]);
 
+/** How many messages are on their way into a thread, before the server has taken them. */
+export const threadSendsInFlightAtom = Atom.family((_key: string) =>
+  Atom.make(0).pipe(Atom.keepAlive),
+);
+
 /**
  * Sends `text` into an existing thread with the composer's picks, else the thread's own; a busy
  * thread gets the follow-up setting (queue or steer).
@@ -470,18 +480,22 @@ export function sendMessage(
         ...(input.onSent ? { waitForSession: true, onSent: input.onSent } : {}),
       },
     });
+  const inFlight = threadSendsInFlightAtom(scopedThreadKey(input));
+  appAtomRegistry.update(inFlight, (count) => count + 1);
   return (
     compaction === null
       ? send()
       : compaction.then((result) => (result._tag === "Success" ? send() : result))
-  ).then((result) => {
-    if (result._tag === "Success" && pick !== undefined) {
-      updateComposerSettings(input, ({ modelSelection: current, ...rest }) =>
-        current === pick ? rest : { ...rest, ...(current ? { modelSelection: current } : {}) },
-      );
-    }
-    return result;
-  });
+  )
+    .then((result) => {
+      if (result._tag === "Success" && pick !== undefined) {
+        updateComposerSettings(input, ({ modelSelection: current, ...rest }) =>
+          current === pick ? rest : { ...rest, ...(current ? { modelSelection: current } : {}) },
+        );
+      }
+      return result;
+    })
+    .finally(() => appAtomRegistry.update(inFlight, (count) => count - 1));
 }
 
 /** Marks the thread seen so its row stops showing an unseen completion. */

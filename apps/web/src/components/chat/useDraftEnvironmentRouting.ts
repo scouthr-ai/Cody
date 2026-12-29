@@ -43,7 +43,7 @@ import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { vcsEnvironment } from "../../state/vcs";
 import { readInitialBranchRefs } from "../../state/queries";
-import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
+import { resolveDefaultWorktreeBaseBranch } from "@t3tools/client-runtime/state/vcs";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
 import { worktreeBaseLabel } from "@t3tools/shared/git";
@@ -93,7 +93,8 @@ function readDestinationWorkspace(draft: DraftSessionState, projectRef: ScopedPr
   return retargetDraftWorkspace(draft, projectRef, AbortSignal.timeout(5_000));
 }
 
-// The base a new worktree starts from follows the draft to another machine when it exists there.
+// The base a new worktree starts from follows the draft to another machine unless that machine
+// answers without it. An unreadable or empty branch list is no reason to drop the user's pick.
 const worktreeBase = draftWorktreeBase;
 
 function changesProject(draft: DraftSessionState, projectRef: ScopedProjectRef) {
@@ -341,7 +342,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       const currentBase = originalDraft.worktreeBaseRef ?? originalDraft.branch;
       const branch =
         isWorktree && (moved || currentBase === null)
-          ? await readWorktreeBase(projectRef, currentBase)
+          ? ((await readWorktreeBase(projectRef, currentBase)) ?? worktreeBase(originalDraft))
           : moved
             ? null
             : currentBase;
@@ -612,10 +613,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       const moved = changesProject(currentDraft, projectRef);
       const keptBase =
         moved &&
-        resolvedBase !== null &&
+        base !== null &&
         (workspace.envMode ?? currentDraft.envMode) === "worktree" &&
         worktreeBase(currentDraft) === base
-          ? worktreeBaseContext(resolvedBase)
+          ? worktreeBaseContext(resolvedBase ?? base)
           : {};
       carryFanoutSelections(currentDraft, target.environmentId);
       if (activeProjectIsScratch) {

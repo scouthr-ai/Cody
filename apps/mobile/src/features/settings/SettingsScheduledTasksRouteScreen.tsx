@@ -47,6 +47,7 @@ import {
 import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import {
   SCHEDULED_TASK_TEMPLATES,
+  scheduledTaskGateScriptExample,
   type ScheduledTaskTemplate,
 } from "@t3tools/client-runtime/scheduled-task-templates";
 import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
@@ -84,6 +85,7 @@ import { buildModelOptions } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { useProjects, useEnvironmentServerConfig, useThreadShell } from "../../state/entities";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironmentQuery } from "../../state/query";
 import { usePaginatedBranches } from "../../state/queries";
 import { serverEnvironment } from "../../state/server";
@@ -114,6 +116,8 @@ import {
 import {
   discardScheduledTaskEditor,
   markScheduledTaskEditorSaved,
+  rebaseScheduledTaskEditor,
+  scheduledTaskEditorSessionAtom,
 } from "./scheduled-task-editor-state";
 import { useThreadFamily } from "../../cody/useThreadFamily";
 import {
@@ -726,6 +730,11 @@ function TaskForm({
   const tasks = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
   );
+  const updatedTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the draft lives in an atom shared with the picker routes, so a task update from the server is written there
+  useEffect(() => {
+    if (updatedTask) rebaseScheduledTaskEditor(environmentId, updatedTask);
+  }, [environmentId, updatedTask]);
   // Pinned first. The chosen project stays listed after it is archived.
   const projects = useProjects()
     .filter(
@@ -803,6 +812,7 @@ function TaskForm({
     const current = readEditor();
     if (!current || current.environmentId !== environmentId) return;
     const draft = current.draft;
+    const base = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.initial?.draft;
     if (
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
       submissionPending.current ||
@@ -815,7 +825,7 @@ function TaskForm({
       return;
     const liveTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
     const sendWebhookSettings = cannotInheritWebhookSettings(
-      draft.task?.schedule.type,
+      base?.schedule.mode,
       liveTask?.schedule.type,
     );
     // Preserve signatures edited on other clients by sending the task's current value.
@@ -887,7 +897,8 @@ function TaskForm({
       schedule,
       enabled: draft.enabled,
       threadId: draft.threadId,
-      ...(draft.threadId === null && draft.task?.threadId != null ? { unbindThread: true } : {}),
+      // A thread bound elsewhere during the edit is not the user's to drop.
+      ...(draft.threadId === null && base?.threadId != null ? { unbindThread: true } : {}),
       ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
       ...(draft.sendMode === (draft.task?.sendMode ?? "queue") ? {} : { sendMode: draft.sendMode }),
       workspaceStrategy:
@@ -1491,8 +1502,7 @@ function TaskForm({
               <FormField
                 label={gt`Gate script (optional)`}
                 value={draft.gateScript}
-                // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
-                placeholder='test -n "$(git status --porcelain)"'
+                placeholder={scheduledTaskGateScriptExample(config.environment.platform.os)}
                 disabled={saving}
                 borderTop
                 onChange={(gateScript) => setDraft((current) => ({ ...current, gateScript }))}
