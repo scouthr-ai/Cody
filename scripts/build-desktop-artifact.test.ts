@@ -738,6 +738,9 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       ]);
       const macInfo = (mac.mac as { extendInfo: Record<string, unknown> }).extendInfo;
       assert.strictEqual(macInfo.NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac, true);
+      // T3's asset catalog would replace Cody's icon on macOS 26 and newer.
+      assert.notProperty(macInfo, "CFBundleIconName");
+      assert.notInclude(JSON.stringify([mac.extraResources, mac.mac]), "Assets.car");
       assert.deepStrictEqual(macInfo.CFBundleDocumentTypes, [
         {
           CFBundleTypeName: "Web page",

@@ -3069,6 +3069,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
       icon: "icon.icns",
+      // Upstream adds its Assets.car and CFBundleIconName here. macOS 26 prefers that catalog over
+      // the .icns, so shipping it would give Cody T3's icon.
       category: "public.app-category.developer-tools",
       extendInfo: {
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
