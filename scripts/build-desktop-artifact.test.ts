@@ -687,6 +687,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.deepStrictEqual(mac.extraResources, [
         ...DESKTOP_EXTRA_RESOURCES,
         ...MAC_APPLE_SPEECH_EXTRA_RESOURCES,
+        { from: "apps/desktop/prod-resources/mac-modifier-pair", to: "mac-modifier-pair" },
       ]);
       assert.deepStrictEqual(linux.extraResources, [
         ...DESKTOP_EXTRA_RESOURCES,
