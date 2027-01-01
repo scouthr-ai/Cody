@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- runs both turn services directly until these checks move to Story tests.
 import { assert, describe, it } from "@effect/vitest";
 import {
   CheckpointScopeId,
@@ -353,6 +354,7 @@ const startTurn = (options: { readonly sideChat?: boolean; readonly queuedSteer?
             getTurnStartContext: turnStartContext,
             getRuntimeRecoveryProjection: turnStartContext,
             getInheritedBackgroundTurnItems: () => Effect.succeed([]),
+            getProviderWakeUpIds: () => Effect.succeed(new Set()),
             getRun: (_threadId, id) =>
               Effect.sync(() => projection.runs.find((candidate) => candidate.id === id)),
           }),
