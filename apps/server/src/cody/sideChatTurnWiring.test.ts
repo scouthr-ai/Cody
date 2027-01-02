@@ -443,6 +443,7 @@ describe("upstream turn services carry side chat context", () => {
             Layer.mock(ProjectionStore.ProjectionStoreV2)({
               getThreadRecords: recordsFor(() => projection),
               getThreadShell,
+              getThread: () => Effect.succeed(projection.thread),
               getProviderControlContext: () =>
                 Effect.succeed({
                   providerThread,
@@ -466,6 +467,10 @@ describe("upstream turn services carry side chat context", () => {
               get: () => Effect.succeedSome(runtime),
             }),
             Layer.mock(EventSink.EventSinkV2)({}),
+            Layer.mock(ServerConfig.ServerConfig)({
+              stateDir: "/tmp/side-chat-wiring-state",
+            } as ServerConfig.ServerConfig["Service"]),
+            FileSystem.layerNoop({}),
             McpAppModelContext.layerEmpty,
           ),
         ),

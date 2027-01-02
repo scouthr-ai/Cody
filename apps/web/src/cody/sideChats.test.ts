@@ -16,6 +16,7 @@ import type { ChatComposerHandle } from "../components/chat/ChatComposer";
 import { useClosedViewStore } from "../closedViewStore";
 import { useComposerDraftStore } from "../composerDraftStore";
 import type { AssistantCitationSourceAnchor } from "../lib/assistantTextSelection";
+import { registerSnapShotComposer } from "../lib/desktopSnapShot";
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentThreadDetails } from "../state/threads";
@@ -61,9 +62,17 @@ describe("side chat chips", () => {
   });
 
   it("Bring back puts the side chat's chip in the main thread's next message, once", () => {
+    const focusMain = vi.fn();
+    const focusSideChat = vi.fn();
+    onTestFinished(
+      registerSnapShotComposer({ target: sideChatRef, pane: null, focus: focusSideChat }),
+    );
+    onTestFinished(registerSnapShotComposer({ target: mainRef, pane: null, focus: focusMain }));
     bringBackSideChat(sideChatRef, mainRef);
     bringBackSideChat(sideChatRef, mainRef);
     expect(chipsIn(mainRef)).toEqual([sideChatRef.threadId]);
+    expect(focusMain).toHaveBeenCalledTimes(2);
+    expect(focusSideChat).not.toHaveBeenCalled();
   });
 
   it("catching up puts main's chip in the side chat's next message", () => {

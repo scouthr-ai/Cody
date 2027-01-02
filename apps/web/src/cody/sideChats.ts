@@ -11,7 +11,7 @@ import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 
 import { useClosedViewStore } from "../closedViewStore";
 import { useComposerDraftStore } from "../composerDraftStore";
-import { dispatchSnapShotComposerFocus } from "../lib/desktopSnapShot";
+import { focusSnapShotComposer } from "../lib/desktopSnapShot";
 import type { AssistantCitationSourceAnchor } from "../lib/assistantTextSelection";
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -168,7 +168,7 @@ export function addCatchUp(sideChatRef: ScopedThreadRef, parentRef: ScopedThread
  */
 export function bringBackSideChat(sideChatRef: ScopedThreadRef, parentRef: ScopedThreadRef) {
   addThreadChip(parentRef, sideChatRef, readThreadShell(sideChatRef)?.title ?? "Side chat");
-  dispatchSnapShotComposerFocus();
+  focusSnapShotComposer(parentRef);
 }
 
 /**

@@ -212,6 +212,7 @@ const runListener = Effect.fn(function* (input: {
         Effect.andThen(SubscriptionRef.set(state, downloadedState)),
         Effect.as({ accepted: true, completed: true, state: downloadedState }),
       ),
+      downloadAccepted: () => unexpected("downloadAccepted"),
       // Like the real updater, a successful install starts quitting and refuses another.
       install: Effect.gen(function* () {
         if (yield* Ref.get(quitting)) {
